@@ -1,17 +1,17 @@
-# Derleme çıktıları
+# Build artifacts
 contract/target/
 contract/.snfoundry_cache/
 node_modules/
 __pycache__/
 dev-tests/shots/
 
-# AÇILIŞTAN ÖNCE herkese açık bir depoya KOYMA (nadir görseller önceden görünür):
+# Do NOT commit before reveal (otherwise rare artworks leak early):
 metadata/images/
 metadata/out/metadata/
 metadata/out/reveal_map.csv
 metadata/out/hidden.json
 
-# Gizli anahtar / hesap dosyaları asla depoya girmemeli
+# Private keys / account files must never enter the repository
 *.pem
 *.key
 .env

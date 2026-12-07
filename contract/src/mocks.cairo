@@ -1,4 +1,4 @@
-/// Testler için basit bir ERC-20 (STRK yerine geçer). Mainnet'te kullanılmaz.
+/// Minimal ERC-20 for tests (stands in for STRK). Not used on mainnet.
 #[starknet::contract]
 pub mod MockSTRK {
     use openzeppelin_token::erc20::{DefaultConfig, ERC20Component, ERC20HooksEmptyImpl};

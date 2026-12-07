@@ -1,4 +1,4 @@
-// Yönetim paneli uçtan uca testi: sahte RPC + sahte cüzdan; calldata'yı starknet.js ile karşılaştırır.
+// End-to-end admin panel test suite: mock RPC + mock wallet; compares calldata against starknet.js.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import http from 'node:http';
@@ -8,7 +8,7 @@ import { CallData, cairo, hash, byteArray } from 'starknet';
 
 const SITE = new URL('../site', import.meta.url).pathname.replace(/\/$/, '');
 const SHOTS = new URL('./shots', import.meta.url).pathname;
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {
   const pn = new URL(req.url, 'http://x').pathname;
   const p = path.join(SITE, decodeURIComponent(pn === '/' ? '/index.html' : pn));
@@ -94,12 +94,12 @@ async function act(page, act, fills = {}) {
 const errors = [];
 const browser = await chromium.launch();
 
-// ---------- Sahip cüzdan ----------
+// ---------- Owner wallet ----------
 {
   const { ctx, page } = await open(OWNER);
   check((await page.textContent('#vSupply')).trim() === '40 / 512', 'reads mint_info');
   check((await page.textContent('#vPrice')).startsWith('44 STRK'), 'price shown');
-  check((await page.textContent('#vRoyalty')).startsWith('%5'), 'royalty 5% shown');
+  check((await page.textContent('#vRoyalty')).startsWith('5%'), 'royalty 5% shown');
   check((await page.textContent('#vOwner')).trim() === hex(OWNER), 'owner shown');
   await page.click('#connectBtn');
   await page.waitForTimeout(300);
@@ -109,14 +109,14 @@ const browser = await chromium.launch();
 
   let r = await act(page, 'saleOn');
   check(r.sent && r.calls[0].entry_point === 'set_sale_active' && eqCalldata(r.calls[0].calldata, ['0x1']), 'saleOn -> set_sale_active(true)');
-  check(r.status.includes('Tamam'), 'success status after receipt: ' + r.status);
+  check(r.status.includes('Done'), 'success status after receipt: ' + r.status);
   r = await act(page, 'saleOff');
   check(r.sent && eqCalldata(r.calls[0].calldata, ['0x0']), 'saleOff -> set_sale_active(false)');
 
   r = await act(page, 'price', { inPrice: '44.5' });
   check(r.sent && r.calls[0].entry_point === 'set_mint_price' && eqCalldata(r.calls[0].calldata, CallData.compile([cairo.uint256(445n * 10n ** 17n)])), 'price 44.5 -> u256 calldata matches starknet.js');
   r = await act(page, 'price', { inPrice: '1e5' });
-  check(!r.sent && r.status.includes('Geçersiz'), 'price rejects "1e5"');
+  check(!r.sent && r.status.includes('Invalid'), 'price rejects "1e5"');
   r = await act(page, 'price', { inPrice: '0' });
   check(r.sent && eqCalldata(r.calls[0].calldata, ['0x0', '0x0']), 'price 0 (free mint) allowed');
 
@@ -138,7 +138,7 @@ const browser = await chromium.launch();
   r = await act(page, 'airdrop', { inAirdrop: drop.join('\n') + '\n' });
   check(r.sent && r.calls[0].entry_point === 'airdrop' && eqCalldata(r.calls[0].calldata, CallData.compile([drop])), 'airdrop calldata = Span encoding from starknet.js');
   r = await act(page, 'airdrop', { inAirdrop: `${OTHER}\n0x123\n0x0123` });
-  check(!r.sent && r.status.includes('aynı adres'), 'airdrop rejects duplicates (0x123 == 0x0123)');
+  check(!r.sent && r.status.includes('Duplicate'), 'airdrop rejects duplicates (0x123 == 0x0123)');
   r = await act(page, 'airdrop', { inAirdrop: Array.from({ length: 101 }, (_, k) => hex(k + 1)).join('\n') });
   check(!r.sent && r.status.includes('100'), 'airdrop rejects > 100 recipients');
   r = await act(page, 'airdrop', { inAirdrop: '0x1, hello' });
@@ -148,8 +148,8 @@ const browser = await chromium.launch();
     'ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/',
     'ipfs://Qm/',
     'https://example.com/meta/abcdefghij/',            // 37
-    'ipfs://' + 'a'.repeat(23) + '/',                   // tam 31 bayt
-    'ipfs://' + 'b'.repeat(54) + '/',                   // tam 62 bayt
+    'ipfs://' + 'a'.repeat(23) + '/',                   // exactly 31 bytes
+    'ipfs://' + 'b'.repeat(54) + '/',                   // exactly 62 bytes
   ];
   for (const u of uris) {
     r = await act(page, 'reveal', { inBase: u });
@@ -159,7 +159,7 @@ const browser = await chromium.launch();
   r = await act(page, 'reveal', { inBase: 'ipfs://bafy' });
   check(!r.sent && r.status.includes('/'), 'reveal rejects missing trailing slash');
   r = await act(page, 'reveal', { inBase: 'ipfs://bafyğ/' });
-  check(!r.sent && r.status.includes('İngilizce'), 'reveal rejects non-ASCII');
+  check(!r.sent && r.status.includes('ASCII'), 'reveal rejects non-ASCII');
   r = await act(page, 'reveal', { inBase: 'javascript:alert(1)/' });
   check(!r.sent, 'reveal rejects other schemes');
 
@@ -194,28 +194,28 @@ const browser = await chromium.launch();
   await ctx.close();
 }
 
-// ---------- Sahip olmayan cüzdan ----------
+// ---------- Non-owner wallet ----------
 {
   const { ctx, page } = await open(OTHER);
   await page.click('#connectBtn');
   await page.waitForTimeout(300);
   check(await page.isVisible('#ownerWarn'), 'non-owner warning visible');
   const r = await act(page, 'saleOn');
-  check(!r.sent && r.status.includes('sahibi değil'), 'non-owner: nothing sent');
+  check(!r.sent && r.status.includes('not the contract owner'), 'non-owner: nothing sent');
   await ctx.close();
 }
 
-// ---------- Kilitli metadata ----------
+// ---------- Frozen metadata ----------
 {
   const { ctx, page } = await open(OWNER, { frozen: 1 });
   await page.click('#connectBtn');
   await page.waitForTimeout(300);
   const r = await act(page, 'reveal', { inBase: 'ipfs://x/' });
-  check(!r.sent && r.status.includes('kilitli'), 'frozen: reveal blocked in UI');
+  check(!r.sent && r.status.includes('frozen'), 'frozen: reveal blocked in UI');
   await ctx.close();
 }
 
-// ---------- Mobil ----------
+// ---------- Mobile ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();

@@ -1,6 +1,6 @@
-/* SUPERPOSED mint page — bağımlılık yok, saf JavaScript.
- * Cüzdanlar: Ready X (eski Argent X), Braavos ve Starknet Wallet API'yi
- * destekleyen tüm cüzdanlar (window.starknet_* nesneleri).
+/* SUPERPOSED mint & Quantum x Starknet interface — zero dependencies, vanilla JavaScript.
+ * Wallets: Ready X (formerly Argent X), Braavos, and any wallet implementing
+ * the Starknet Wallet API (window.starknet_* providers).
  */
 (() => {
   "use strict";
@@ -8,18 +8,18 @@
   const C = window.QCONFIG || {};
 
   // ------------------------------------------------------------------
-  // Sabitler
+  // Constants
   // ------------------------------------------------------------------
   const CHAIN_IDS = { mainnet: "0x534e5f4d41494e", sepolia: "0x534e5f5345504f4c4941" };
   const NETWORK_NAMES = { mainnet: "Starknet Mainnet", sepolia: "Starknet Sepolia" };
-  // starknet_keccak(entry point adı) — starknet.js hash.getSelectorFromName ile üretildi
+  // starknet_keccak(entry point name) — generated via starknet.js hash.getSelectorFromName
   const SEL = {
     mint_info: "0x37a085bcf6276a09bd7d2caecc37717dd4f2d0fc8121b84cd05bda33be200c7",
     minted_by: "0x1b3d1f3c72cd185a92290f16ee65b247b5add9a3e30562cbce9ab991d1f9907",
     balance_of: "0x35a73cd311a05d46deda634c5ee045db92f811b4e74bca4437fcb5302b7af33",
     MintedEvent: "0x10bf1371d2e8135b470f00faa9f2c8b17d141530da60511c52125e2228908e5",
   };
-  const MAX_PER_TX = 20; // kontrattaki MAX_PER_TX ile aynı
+  const MAX_PER_TX = 20; // matches MAX_PER_TX in the contract
   const MASK128 = (1n << 128n) - 1n;
   const REFRESH_MS = 15000;
 
@@ -28,93 +28,184 @@
   const symbol = C.tokenSymbol || "STRK";
   const contract = isAddress(C.contractAddress) ? C.contractAddress.toLowerCase() : "";
 
-  // ------------------------------------------------------------------
-  // Çeviriler
-  // ------------------------------------------------------------------
-  const I18N = {
-    en: {},
-    tr: {
-      nav_how: "Nasıl", nav_lore: "Hikâye", nav_states: "Durumlar", nav_faq: "SSS",
-      connect: "Cüzdan bağla",
-      eyebrow: "Starknet üzerinde · kuantum sonrası çağ için doğdu",
-      tagline: "Gözlemlenene kadar, aynı anda her şeydir.",
-      sub: "STARK kanıtlarıyla korunan zincirde yaşayan 512 kuantum varlığı. Birini mintle, dalga fonksiyonunu çökert, Gözlemci ol.",
-      stat_supply: "varlık", stat_limit: "cüzdan başı",
-      observed: "Gözlemlenen", price: "Fiyat", total: "Toplam",
-      fineprint: "Tek işlem: sadece gereken miktara izin verir ve mintler. Sınırsız onay yok.",
-      how_title: "Nasıl gözlemlenir",
-      how1_t: "Bağlan", how1_d: "Siteyi Ready (eski Argent) veya Braavos ile aç ve bağlan.",
-      how2_t: "Seç", how2_d: "Kaç varlık gözlemlemek istediğini seç.",
-      how3_t: "Çökert", how3_d: "Cüzdanında bir kez onayla. Varlığın saniyeler içinde belirir.",
-      lore_title: "Hikâye",
-      lore_1: "Q-Day geldiği yıl, eliptik eğrilerle korunan her zincir savunmasız uyandı. Tek bir ağ irkilmedi: kanıtları hash'lerden yapılmıştı ve hash'ler kübitlerden korkmaz.",
-      lore_2: "O olayın gürültüsünden 512 varlık doğdu. Her biri aynı anda bütün olası durumlarda var. Biri onu gözlemlediği an dalga fonksiyonu çöker ve gerçek formu sonsuza dek ortaya çıkar.",
-      lore_3: "Sahiplerine Gözlemci denir. Her gözlem kalıcıdır.",
-      states_title: "Kuantum durumları",
-      states_sub: "Koleksiyon tamamen gözlemlenene kadar tüm varlıklar süperpozisyonda gizli kalır. Sonra açılış herkes için aynı anda, önceden duyurulan bir blok hash'iyle adilce karıştırılarak yapılır.",
-      faq_title: "SSS",
-      faq1_q: "Hangi cüzdan gerekli?", faq1_a: "Herhangi bir Starknet cüzdanı: Ready (eski Argent X) veya Braavos. Mobilde bu siteyi cüzdan uygulamasının içindeki tarayıcıdan aç.",
-      faq2_q: "Ne kadar öderim?", faq2_a: "STRK cinsinden mint fiyatı + çok küçük bir Starknet ağ ücreti. Site, cüzdanından sadece mintlediğin NFT'ler kadar tutara izin ister.",
-      faq3_q: "Açılış ne zaman?", faq3_a: "Koleksiyon tükendiğinde. Karıştırma için önceden duyurulan bir Starknet blok hash'i kullanılır; ekip dahil kimse nadir olanları seçemez.",
-      faq4_q: "Kontrat güvenli mi?", faq4_a: "Denetlenmiş OpenZeppelin Cairo bileşenleri üzerine kurulu, yükseltilemez; ödemeler doğrudan hazineye gider, arz asla artırılamaz ve metadata kalıcı olarak dondurulabilir.",
-      contract: "Kontrat", market: "Pazar yeri",
-      disclaimer: "Dijital koleksiyon. Yatırım tavsiyesi değildir. Kontrat adresini her zaman doğrula.",
-      choose_wallet: "Cüzdan seç", no_wallet: "Bu tarayıcıda Starknet cüzdanı bulunamadı.",
-      open_in_braavos: "Braavos uygulamasında aç", close: "Kapat",
-      // dinamik
-      btn_soon: "Yakında", btn_connect: "Cüzdan bağla", btn_install: "Cüzdan kur",
-      btn_switch: "{net} ağına geç", btn_not_live: "Mint henüz açık değil",
-      btn_sold_out: "Tamamen gözlemlendi", btn_limit: "Cüzdan limitine ulaştın",
-      btn_no_balance: "Yetersiz {sym}", btn_mint: "{n} adet mintle",
-      btn_confirm: "Cüzdanda onayla…", btn_pending: "Dalga fonksiyonu çöküyor…",
-      st_rejected: "İşlem iptal edildi.", st_sent: "İşlem gönderildi: ",
-      st_success: "Gözlem tamam! Senin varlıkların: ", st_reverted: "İşlem başarısız: ",
-      st_timeout: "Onay gecikti, durumu kaşifte kontrol et: ",
-      st_rpc: "Ağa ulaşılamadı, biraz sonra tekrar dene.",
-      st_wrong_net: "Lütfen cüzdanında {net} ağını seç.",
-      st_not_set: "Kontrat henüz yayında değil.",
-      countdown: "Mint açılışına: ", connected: "Bağlı",
-    },
-  };
-  const EN_DYNAMIC = {
-    btn_soon: "Coming soon", btn_connect: "Connect wallet", btn_install: "Get a wallet",
-    btn_switch: "Switch to {net}", btn_not_live: "Mint not live yet",
-    btn_sold_out: "Fully observed", btn_limit: "Wallet limit reached",
-    btn_no_balance: "Not enough {sym}", btn_mint: "Mint {n}",
-    btn_confirm: "Confirm in wallet…", btn_pending: "Collapsing wave function…",
-    st_rejected: "Transaction cancelled.", st_sent: "Transaction sent: ",
-    st_success: "Observed! Your entities: ", st_reverted: "Transaction failed: ",
+  const STR = {
+    btn_soon: "Coming soon",
+    btn_connect: "Connect wallet",
+    btn_install: "Get a wallet",
+    btn_switch: "Switch to {net}",
+    btn_not_live: "Mint not live yet",
+    btn_sold_out: "Fully observed",
+    btn_limit: "Wallet limit reached",
+    btn_no_balance: "Not enough {sym}",
+    btn_mint: "Mint {n}",
+    btn_confirm: "Confirm in wallet…",
+    btn_pending: "Collapsing wave function…",
+    st_rejected: "Transaction cancelled.",
+    st_sent: "Transaction sent: ",
+    st_success: "Observed! Your entities: ",
+    st_reverted: "Transaction failed: ",
     st_timeout: "Confirmation is slow, check the explorer: ",
     st_rpc: "Network unreachable, please try again shortly.",
     st_wrong_net: "Please select {net} in your wallet.",
-    st_not_set: "The contract is not live yet.",
-    countdown: "Mint opens in ", connected: "Connected",
+    countdown: "Mint opens in ",
+    block_prefix: "Block #",
+    pat_zero: "Ground Zero Eigenstate",
+    pat_one: "Full Excited Eigenstate",
+    pat_alt: "Alternating Eigenstate",
+    pat_pal: "Symmetric Palindrome State",
+    pat_std: "Standard Basis State",
+    pat_sup: "Superposition (512 states)",
+    reg_super: "Superpose (H⊗⁹)",
+    reg_sup_btn_stop: "Hold Wave",
+  };
+
+  // ------------------------------------------------------------------
+  // Reference Specimens & Rarity Data (synced with metadata/out/rarity.md)
+  // ------------------------------------------------------------------
+  const SPECIMENS = {
+    unobserved: {
+      img: "assets/specimens/unobserved.png",
+      ket: "|0⟩ + |1⟩",
+      rarity: "PRE-REVEAL · 100%",
+      title: "Unobserved Quantum Sphere",
+      desc: "Before the Starknet block-hash reveal, every minted token shares this single uncollapsed IPFS artifact—preventing rarity sniping.",
+      traits: {
+        "Quantum State": "Superposition (Uncollapsed)",
+        Form: "Smoked Cryo Sphere",
+        Aura: "Cryo Ice + Dilution Gold",
+        Eyes: "Unobserved",
+        Headpiece: "Cryostat Rings",
+        Artifact: "Pre-Reveal JSON",
+        Background: "Obsidian Vacuum",
+      },
+    },
+    ground: {
+      img: "assets/specimens/specimen-ground.png",
+      ket: "|000000101⟩ · #6",
+      rarity: "|0⟩ GROUND · 30.1% (154)",
+      title: "Crystal Lattice Observer",
+      desc: "Ground-state eigenstate sculpted in dark faceted crystal lattice inside a dilution cryostat chandelier—calm, coherent photon glow.",
+      traits: {
+        "Quantum State": "|0⟩ Ground (154 / 512)",
+        Form: "Crystal Lattice",
+        Aura: "Cryo Ice",
+        Eyes: "Photon",
+        Headpiece: "Halo Ring",
+        Artifact: "None",
+        Background: "Cryo Chamber",
+      },
+    },
+    superposition: {
+      img: "assets/specimens/specimen-superposition.png",
+      ket: "|010011101⟩ · #158",
+      rarity: "|+⟩ SUPERPOSITION · 18.0% (92)",
+      title: "Phase-Shifted Chrome Entity",
+      desc: "Liquid titanium silhouette split into two translucent phase-shifted eigenstates while a golden wireframe tesseract orbits nearby.",
+      traits: {
+        "Quantum State": "|+⟩ Superposition (92 / 512)",
+        Form: "Liquid Chrome",
+        Aura: "Cryo Ice & Gold",
+        Eyes: "Photon Visor",
+        Headpiece: "Photon Visor",
+        Artifact: "Tesseract",
+        Background: "Wave Interference",
+      },
+    },
+    bell: {
+      img: "assets/specimens/specimen-bell.png",
+      ket: "|101010101⟩ · #342",
+      rarity: "Φ⁺ BELL STATE · 5.1% (26 / 13 PAIRS)",
+      title: "Entangled Twin Architecture",
+      desc: "Two perfectly mirrored obsidian-glass silhouettes bound by Starknet coral-gold and cryo-blue entanglement threads. 13 pairs unlock Season 2 priority.",
+      traits: {
+        "Quantum State": "Bell State (26 / 512)",
+        Form: "Obsidian Glass",
+        Aura: "Coral & Ice",
+        Eyes: "Entangled Reflection",
+        Headpiece: "Orbital Rings",
+        Artifact: "Entangled Pair",
+        Background: "Event Horizon",
+      },
+    },
+    qday: {
+      img: "assets/specimens/specimen-qday.png",
+      ket: "|111111111⟩ · #512",
+      rarity: "Q-DAY SOVEREIGN · 1.0% (5 ONLY)",
+      title: "Post-Quantum Sovereign",
+      desc: "Only 5 entities in the entire 512 register. Fractured obsidian fused with molten dilution gold, Bloch sphere crown, and superconducting qubit chip.",
+      traits: {
+        "Quantum State": "Q-Day (5 / 512)",
+        Form: "Obsidian Glass (Gold Seams)",
+        Aura: "Molten Gold",
+        Eyes: "Void",
+        Headpiece: "Bloch Crown",
+        Artifact: "Qubit Chip",
+        Background: "Event Horizon",
+      },
+    },
+  };
+
+  const TRAIT_DATA = {
+    Form: [
+      ["Crystal Lattice", 113, 22.1],
+      ["Plasma Shell", 102, 19.9],
+      ["Wireframe", 92, 18.0],
+      ["Liquid Chrome", 82, 16.0],
+      ["Particle Cloud", 72, 14.1],
+      ["Obsidian Glass", 51, 10.0],
+    ],
+    Aura: [
+      ["Cyan / Cryo Ice", 113, 22.1],
+      ["Magenta", 102, 19.9],
+      ["Violet", 92, 18.0],
+      ["Emerald", 77, 15.0],
+      ["Infrared", 61, 11.9],
+      ["Ultraviolet", 41, 8.0],
+      ["Molten Gold", 26, 5.1],
+    ],
+    Eyes: [
+      ["Photon", 153, 29.9],
+      ["Void", 128, 25.0],
+      ["Qubit Glow", 113, 22.1],
+      ["Spiral", 77, 15.0],
+      ["Closed", 41, 8.0],
+    ],
+    Headpiece: [
+      ["None", 154, 30.1],
+      ["Halo Ring", 102, 19.9],
+      ["Photon Visor", 92, 18.0],
+      ["Orbital Rings", 77, 15.0],
+      ["Bloch Crown", 61, 11.9],
+      ["Interference Helm", 26, 5.1],
+    ],
+    Artifact: [
+      ["None", 179, 35.0],
+      ["Qubit Chip", 102, 19.9],
+      ["Entangled Dice", 77, 15.0],
+      ["Tesseract", 62, 12.1],
+      ["Hourglass", 51, 10.0],
+      ["Sealed Box", 41, 8.0],
+    ],
+    Background: [
+      ["Quantum Foam", 113, 22.1],
+      ["Probability Grid", 102, 19.9],
+      ["Cryo Chamber", 92, 18.0],
+      ["Wave Interference", 92, 18.0],
+      ["Cleanroom", 72, 14.1],
+      ["Event Horizon", 41, 8.0],
+    ],
   };
 
   const $ = (id) => document.getElementById(id);
-  const englishText = new Map();
-  let lang = "en";
-  try { lang = localStorage.getItem("qlang") || ((navigator.language || "").startsWith("tr") ? "tr" : "en"); } catch (_) {}
 
   function t(key, vars) {
-    let s = (lang === "tr" && I18N.tr[key]) || EN_DYNAMIC[key] || englishText.get(key) || key;
+    let s = STR[key] || key;
     if (vars) for (const k of Object.keys(vars)) s = s.replace(`{${k}}`, String(vars[k]));
     return s;
   }
 
-  function applyLang() {
-    document.documentElement.lang = lang;
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-      const key = el.getAttribute("data-i18n");
-      if (!englishText.has(key)) englishText.set(key, el.textContent);
-      el.textContent = lang === "tr" && I18N.tr[key] ? I18N.tr[key] : englishText.get(key);
-    });
-    $("langBtn").textContent = lang === "tr" ? "EN" : "TR";
-    render();
-  }
-
   // ------------------------------------------------------------------
-  // Yardımcılar
+  // Helpers
   // ------------------------------------------------------------------
   function isAddress(a) {
     return typeof a === "string" && /^0x[0-9a-fA-F]{1,64}$/.test(a) && BigInt(a) !== 0n;
@@ -132,7 +223,7 @@
   function formatUnits(v, dec) {
     const base = 10n ** BigInt(dec);
     const whole = v / base;
-    let frac = (v % base).toString().padStart(dec, "0").slice(0, 4).replace(/0+$/, "");
+    const frac = (v % base).toString().padStart(dec, "0").slice(0, 4).replace(/0+$/, "");
     return whole.toString() + (frac ? "." + frac : "");
   }
   const fmtToken = (v) => `${formatUnits(v, decimals)} ${symbol}`;
@@ -141,7 +232,7 @@
   const safeUrl = (u) => (typeof u === "string" && /^https:\/\//.test(u) ? u : "");
 
   // ------------------------------------------------------------------
-  // RPC (okuma)
+  // RPC (read-only)
   // ------------------------------------------------------------------
   async function rpc(method, params) {
     const urls = (C.rpcUrls && C.rpcUrls[network]) || [];
@@ -163,7 +254,7 @@
         if (json.error) {
           const e = new Error(json.error.message || "rpc error");
           e.rpcCode = json.error.code;
-          throw e; // sözleşme/istek hatası: diğer düğümde de aynı olur
+          throw e;
         }
         return json.result;
       } catch (e) {
@@ -181,27 +272,46 @@
     });
 
   // ------------------------------------------------------------------
-  // Durum
+  // State
   // ------------------------------------------------------------------
   const state = {
     wallets: [],
     wallet: null,
     account: "",
     chainOk: true,
-    info: null, // kontrattan okunan mint_info
+    info: null,
     mintedByMe: 0,
     balance: null,
     qty: 1,
-    busy: "", // "", "confirm", "pending"
+    busy: "",
     rpcDown: false,
     tokenMismatch: false,
+    blockNumber: null,
   };
+
+  async function loadBlockHeight() {
+    if (!contract) return;
+    try {
+      const bn = await rpc("starknet_blockNumber", []);
+      if (typeof bn === "number" && Number.isFinite(bn)) {
+        state.blockNumber = bn;
+      } else if (typeof bn === "string" && /^0x[0-9a-f]+$/i.test(bn)) {
+        state.blockNumber = parseInt(bn, 16);
+      }
+      if (state.blockNumber !== null) {
+        const el = $("liveBlock");
+        el.textContent = `${t("block_prefix")}${state.blockNumber.toLocaleString("en-US")}`;
+        el.hidden = false;
+      }
+    } catch (_) {
+      // Block number is optional telemetry; fail silently
+    }
+  }
 
   async function loadInfo() {
     if (!contract) return;
     try {
       const r = await call(contract, SEL.mint_info);
-      // MintInfo: total_minted(u256) max_supply(u256) mint_price(u256) payment_token sale_active max_per_wallet revealed
       state.info = {
         minted: u256(r[0], r[1]),
         supply: u256(r[2], r[3]),
@@ -212,7 +322,6 @@
         revealed: BigInt(r[9]) === 1n,
       };
       state.rpcDown = false;
-      // Savunma: RPC'nin bildirdiği ödeme token'ı config'deki ile aynı olmalı.
       state.tokenMismatch = isAddress(C.paymentToken) && !sameAddr(state.info.token, C.paymentToken);
       if (state.tokenMismatch) console.error("Payment token mismatch", state.info.token);
       if (state.account) {
@@ -228,10 +337,11 @@
       state.rpcDown = true;
     }
     render();
+    loadBlockHeight();
   }
 
   // ------------------------------------------------------------------
-  // Cüzdan keşfi ve bağlantı
+  // Wallet discovery & connection
   // ------------------------------------------------------------------
   function scanWallets() {
     const found = new Map();
@@ -277,7 +387,8 @@
       list.appendChild(b);
     }
     $("noWallet").hidden = state.wallets.length > 0;
-    $("braavosMobile").href = `https://link.braavos.app/dapp/${encodeURIComponent(location.host)}`;
+    const dappPath = location.host + location.pathname.replace(/\/$/, "");
+    $("braavosMobile").href = `https://link.braavos.app/dapp/${encodeURIComponent(dappPath)}`;
     $("walletDialog").showModal();
   }
 
@@ -297,7 +408,7 @@
       setStatus("");
       await loadInfo();
       return true;
-    } catch (e) {
+    } catch (_) {
       if (!silent) setStatus(t("st_rejected"), "err");
       return false;
     }
@@ -309,7 +420,7 @@
       const id = await state.wallet.request({ type: "wallet_requestChainId" });
       state.chainOk = sameAddr(id, CHAIN_IDS[network]);
     } catch (_) {
-      state.chainOk = true; // bilinmiyorsa engelleme; cüzdan işlemde zaten uyarır
+      state.chainOk = true;
     }
     render();
   }
@@ -359,7 +470,7 @@
     const total = i.price * BigInt(qty);
     const calls = [];
     if (total > 0n) {
-      // Sadece gereken miktar kadar izin (sınırsız approve YOK)
+      // Request exact allowance only (no unlimited approvals)
       calls.push({
         contract_address: i.token,
         entry_point: "approve",
@@ -376,7 +487,7 @@
       const res = await state.wallet.request({ type: "wallet_addInvokeTransaction", params: { calls } });
       txHash = res && res.transaction_hash;
       if (!txHash) throw new Error("no hash");
-    } catch (e) {
+    } catch (_) {
       state.busy = "";
       setStatus(t("st_rejected"), "err");
       render();
@@ -407,7 +518,7 @@
       try {
         const r = await rpc("starknet_getTransactionReceipt", { transaction_hash: hash });
         if (r && r.execution_status) return r;
-      } catch (_) { /* henüz yok */ }
+      } catch (_) {}
       await sleep(2500);
     }
     return null;
@@ -433,7 +544,7 @@
   }
 
   // ------------------------------------------------------------------
-  // Arayüz
+  // UI (Mint Console)
   // ------------------------------------------------------------------
   function setStatus(text, kind) {
     const el = $("status");
@@ -481,10 +592,8 @@
     $("priceText").textContent = fmtToken(price);
     $("totalText").textContent = fmtToken(price * BigInt(state.qty));
 
-    // Cüzdan butonu
     $("walletBtn").textContent = state.account ? `● ${short(state.account)}` : t("btn_connect");
 
-    // Ana buton
     const btn = $("mintBtn");
     btn.classList.toggle("busy", !!state.busy);
     let label;
@@ -521,6 +630,9 @@
     if (state.rpcDown && contract && !state.busy && !$("status").textContent) {
       setStatus(t("st_rpc"), "err");
     }
+    if (state.blockNumber !== null) {
+      $("liveBlock").textContent = `${t("block_prefix")}${state.blockNumber.toLocaleString("en-US")}`;
+    }
   }
 
   function onMintClick() {
@@ -531,7 +643,7 @@
   }
 
   // ------------------------------------------------------------------
-  // Geri sayım (sadece görsel; asıl kontrol kontrattaki sale_active)
+  // Countdown
   // ------------------------------------------------------------------
   function tickCountdown() {
     const el = $("countdown");
@@ -547,58 +659,324 @@
   }
 
   // ------------------------------------------------------------------
-  // Arka plan: kuantum parçacık alanı (imlece yakın parçacıklar "gözlemlenir")
+  // Specimen Inspector
+  // ------------------------------------------------------------------
+  function renderSpecimen(key) {
+    const sp = SPECIMENS[key] || SPECIMENS.unobserved;
+    document.querySelectorAll(".specimen-card").forEach((b) => {
+      const match = b.getAttribute("data-spec") === key;
+      b.classList.toggle("is-active", match);
+      b.setAttribute("aria-selected", match ? "true" : "false");
+    });
+
+    const img = $("specImg");
+    if (img.getAttribute("src") !== sp.img) img.setAttribute("src", sp.img);
+    img.alt = sp.title;
+    $("specRarity").textContent = sp.rarity;
+    $("specKet").textContent = sp.ket;
+    $("specTitle").textContent = sp.title;
+    $("specDesc").textContent = sp.desc;
+
+    const dl = $("specTraits");
+    dl.replaceChildren();
+    for (const [tk, tv] of Object.entries(sp.traits)) {
+      const wrap = document.createElement("div");
+      const dt = document.createElement("dt");
+      dt.textContent = tk;
+      const dd = document.createElement("dd");
+      dd.textContent = tv;
+      wrap.appendChild(dt);
+      wrap.appendChild(dd);
+      dl.appendChild(wrap);
+    }
+  }
+
+  function initSpecimens() {
+    document.querySelectorAll(".specimen-card").forEach((btn) => {
+      btn.addEventListener("click", () => renderSpecimen(btn.getAttribute("data-spec")));
+    });
+    renderSpecimen("unobserved");
+  }
+
+  // ------------------------------------------------------------------
+  // Interactive 9-Qubit Quantum Register (2^9 = 512)
+  // ------------------------------------------------------------------
+  const qubits = [0, 1, 0, 0, 1, 1, 1, 0, 1]; // |010011101⟩ -> #158 / 512
+  let superposed = false;
+  let wavePhase = 0;
+  let waveRaf = 0;
+
+  function classifyBits(bits) {
+    const s = bits.join("");
+    if (s === "000000000") return t("pat_zero");
+    if (s === "111111111") return t("pat_one");
+    if (s === "010101010" || s === "101010101") return t("pat_alt");
+    if (s === s.split("").reverse().join("")) return t("pat_pal");
+    return t("pat_std");
+  }
+
+  function renderRegister() {
+    const row = $("qubitRow");
+    if (!row) return;
+    if (row.children.length !== 9) {
+      row.replaceChildren();
+      for (let i = 0; i < 9; i++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "qubit-btn";
+        btn.setAttribute("data-q", String(i));
+
+        const idx = document.createElement("span");
+        idx.className = "q-idx";
+        idx.textContent = `q${8 - i}`;
+
+        const val = document.createElement("span");
+        val.className = "q-val";
+
+        btn.appendChild(idx);
+        btn.appendChild(val);
+        btn.addEventListener("click", () => {
+          superposed = false;
+          qubits[i] = qubits[i] ? 0 : 1;
+          renderRegister();
+        });
+        row.appendChild(btn);
+      }
+    }
+
+    const buttons = row.children;
+    for (let i = 0; i < 9; i++) {
+      const b = buttons[i];
+      b.classList.toggle("is-super", superposed);
+      b.classList.toggle("is-one", !superposed && qubits[i] === 1);
+      b.querySelector(".q-val").textContent = superposed ? "|+⟩" : `|${qubits[i]}⟩`;
+      b.setAttribute("aria-pressed", String(qubits[i] === 1));
+    }
+
+    const btnSup = $("btnSuperpose");
+    if (btnSup) {
+      btnSup.textContent = superposed ? t("reg_sup_btn_stop") : t("reg_super");
+    }
+
+    if (superposed) {
+      $("regKet").textContent = "(|0⟩+|1⟩)⊗⁹ / √512";
+      $("regToken").textContent = "#1 – #512";
+      $("regHamming").textContent = "~4.5 / 9";
+      $("regPattern").textContent = t("pat_sup");
+    } else {
+      const bin = qubits.join("");
+      const idx = parseInt(bin, 2) + 1;
+      const ham = qubits.reduce((a, b) => a + b, 0);
+      $("regKet").textContent = `|${bin}⟩`;
+      $("regToken").textContent = `#${idx} / 512`;
+      $("regHamming").textContent = `${ham} / 9`;
+      $("regPattern").textContent = classifyBits(qubits);
+    }
+
+    drawWaveCanvas();
+  }
+
+  function drawWaveCanvas() {
+    const canvas = $("waveCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth || 960;
+    const h = canvas.clientHeight || 110;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.strokeStyle = "rgba(241, 244, 249, 0.08)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 3) {
+      const nx = (x / w) * Math.PI * 2;
+      let y = 0;
+      for (let q = 0; q < 9; q++) {
+        const amp = superposed ? 0.65 : (qubits[q] ? 1.0 : 0.22);
+        const freq = q + 1.5;
+        const shift = superposed ? wavePhase * (0.4 + q * 0.14) : qubits[q] * 1.1;
+        y += Math.sin(nx * freq + shift) * amp;
+      }
+      const py = h / 2 + (y / 9) * (h * 0.44);
+      if (x === 0) ctx.moveTo(x, py);
+      else ctx.lineTo(x, py);
+    }
+    ctx.strokeStyle = superposed ? "rgba(217, 167, 86, 0.85)" : "rgba(56, 189, 248, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 4) {
+      const nx = (x / w) * Math.PI * 2;
+      let y = 0;
+      for (let q = 0; q < 9; q++) {
+        const amp = superposed ? 0.55 : (qubits[q] ? 0.72 : 0.15);
+        y += Math.cos(nx * (q + 2) - (superposed ? wavePhase * 0.7 : 0.4 * q)) * amp;
+      }
+      const py = h / 2 + (y / 9) * (h * 0.34);
+      if (x === 0) ctx.moveTo(x, py);
+      else ctx.lineTo(x, py);
+    }
+    ctx.strokeStyle = superposed ? "rgba(56, 189, 248, 0.45)" : "rgba(217, 167, 86, 0.42)";
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+  }
+
+  function animateWave() {
+    if (!superposed) {
+      waveRaf = 0;
+      return;
+    }
+    wavePhase += 0.045;
+    drawWaveCanvas();
+    waveRaf = requestAnimationFrame(animateWave);
+  }
+
+  function randomBits() {
+    const arr = new Uint8Array(9);
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      window.crypto.getRandomValues(arr);
+      return Array.from(arr, (v) => v & 1);
+    }
+    return Array.from({ length: 9 }, () => (Math.random() < 0.5 ? 0 : 1));
+  }
+
+  function initRegister() {
+    const supBtn = $("btnSuperpose");
+    const colBtn = $("btnCollapse");
+    if (supBtn) {
+      supBtn.addEventListener("click", () => {
+        superposed = !superposed;
+        renderRegister();
+        if (superposed && !waveRaf && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          waveRaf = requestAnimationFrame(animateWave);
+        }
+      });
+    }
+    if (colBtn) {
+      colBtn.addEventListener("click", () => {
+        superposed = false;
+        const next = randomBits();
+        for (let i = 0; i < 9; i++) qubits[i] = next[i];
+        renderRegister();
+      });
+    }
+    renderRegister();
+  }
+
+  // ------------------------------------------------------------------
+  // Physical Trait Explorer
+  // ------------------------------------------------------------------
+  function renderTraits(category) {
+    const rows = TRAIT_DATA[category] || TRAIT_DATA.Form;
+
+    document.querySelectorAll(".trait-tab").forEach((b) => {
+      const on = b.getAttribute("data-trait") === category;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+
+    const list = $("traitList");
+    if (!list) return;
+    list.replaceChildren();
+    const maxPct = rows[0][2] || 35;
+
+    for (const [name, count, pct] of rows) {
+      const item = document.createElement("div");
+      item.className = "trait-item";
+
+      const label = document.createElement("span");
+      label.className = "trait-item-name";
+      label.textContent = name;
+
+      const track = document.createElement("div");
+      track.className = "bar-track";
+      const fill = document.createElement("div");
+      fill.className = "bar-fill cryo";
+      fill.style.width = Math.max(6, Math.round((pct / maxPct) * 100)) + "%";
+      track.appendChild(fill);
+
+      const stat = document.createElement("span");
+      stat.className = "trait-item-stat";
+      stat.textContent = `${count} · ${pct.toFixed(1)}%`;
+
+      item.appendChild(label);
+      item.appendChild(track);
+      item.appendChild(stat);
+      list.appendChild(item);
+    }
+  }
+
+  function initTraits() {
+    document.querySelectorAll(".trait-tab").forEach((btn) => {
+      btn.addEventListener("click", () => renderTraits(btn.getAttribute("data-trait")));
+    });
+    renderTraits("Form");
+  }
+
+  // ------------------------------------------------------------------
+  // Background: subtle quantum wave interference field (Cryo Ice & Gold)
   // ------------------------------------------------------------------
   function startField() {
     const canvas = $("field");
+    if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let w = 0, h = 0, dpr = 1, particles = [], running = true;
+    let w = 0, h = 0, dpr = 1, running = true;
     const pointer = { x: -9999, y: -9999 };
-    const colors = ["0,240,255", "139,92,246", "255,43,214"];
 
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = canvas.clientWidth; h = canvas.clientHeight;
-      canvas.width = w * dpr; canvas.height = h * dpr;
+      w = canvas.clientWidth || window.innerWidth;
+      h = canvas.clientHeight || window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(110, Math.floor((w * h) / 14000));
-      particles = Array.from({ length: count }, () => ({
-        x: Math.random() * w, y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25,
-        phase: Math.random() * Math.PI * 2, c: colors[(Math.random() * colors.length) | 0],
-      }));
+      if (reduce) frame(0);
     }
+
+    const lines = [
+      { yFrac: 0.24, amp: 22, freq: 0.0042, speed: 0.00055, color: "56, 189, 248", alpha: 0.075 },
+      { yFrac: 0.34, amp: 18, freq: 0.0056, speed: -0.00042, color: "217, 167, 86", alpha: 0.055 },
+      { yFrac: 0.62, amp: 26, freq: 0.0036, speed: 0.00038, color: "56, 189, 248", alpha: 0.06 },
+      { yFrac: 0.76, amp: 16, freq: 0.0051, speed: -0.00048, color: "236, 121, 107", alpha: 0.045 },
+    ];
 
     function frame(time) {
       if (!running) return;
       ctx.clearRect(0, 0, w, h);
-      for (const p of particles) {
-        p.x += p.vx + Math.sin(time / 1800 + p.phase) * 0.15;
-        p.y += p.vy + Math.cos(time / 2100 + p.phase) * 0.15;
-        if (p.x < -10) p.x = w + 10; if (p.x > w + 10) p.x = -10;
-        if (p.y < -10) p.y = h + 10; if (p.y > h + 10) p.y = -10;
-      }
-      for (let a = 0; a < particles.length; a++) {
-        const p = particles[a];
-        for (let b = a + 1; b < particles.length; b++) {
-          const q = particles[b];
-          const dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy;
-          if (d2 < 12000) {
-            ctx.strokeStyle = `rgba(${p.c},${0.12 * (1 - d2 / 12000)})`;
-            ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
-          }
-        }
-        const pdx = p.x - pointer.x, pdy = p.y - pointer.y;
-        const observed = pdx * pdx + pdy * pdy < 16000;
-        const flicker = 0.5 + 0.5 * Math.sin(time / 400 + p.phase);
-        ctx.fillStyle = `rgba(${p.c},${observed ? 0.95 : 0.25 + 0.35 * flicker})`;
+
+      for (const ln of lines) {
+        const baseY = h * ln.yFrac;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, observed ? 2.6 : 1.4, 0, Math.PI * 2);
-        ctx.fill();
+        for (let x = 0; x <= w; x += 14) {
+          const dx = x - pointer.x;
+          const dy = baseY - pointer.y;
+          const dist2 = dx * dx + dy * dy;
+          const perturb = dist2 < 48000 ? (1 - dist2 / 48000) * 14 * Math.sin(x * 0.04) : 0;
+          const y = baseY + Math.sin(x * ln.freq + time * ln.speed) * ln.amp + perturb;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = `rgba(${ln.color}, ${ln.alpha})`;
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
       }
+
       if (!reduce) requestAnimationFrame(frame);
     }
 
@@ -610,13 +988,16 @@
       running = !document.hidden;
       if (running && !wasRunning && !reduce) requestAnimationFrame(frame);
     });
-    requestAnimationFrame(frame);
+    if (!reduce) requestAnimationFrame(frame);
   }
 
   // ------------------------------------------------------------------
-  // Başlat
+  // Initialize
   // ------------------------------------------------------------------
   function initLinks() {
+    $("networkBadge").textContent = network === "sepolia" ? "SEPOLIA" : "MAINNET";
+    $("mintNetwork").textContent = NETWORK_NAMES[network];
+
     const cl = $("contractLink");
     if (contract) {
       cl.textContent = contract;
@@ -633,30 +1014,28 @@
   }
 
   function init() {
-    $("langBtn").addEventListener("click", () => {
-      lang = lang === "tr" ? "en" : "tr";
-      try { localStorage.setItem("qlang", lang); } catch (_) {}
-      applyLang();
-    });
     $("walletBtn").addEventListener("click", () => (state.account ? null : openWalletDialog()));
     $("mintBtn").addEventListener("click", onMintClick);
     $("qtyMinus").addEventListener("click", () => { state.qty = Math.max(1, state.qty - 1); render(); });
     $("qtyPlus").addEventListener("click", () => { state.qty = Math.min(maxQty(), state.qty + 1); render(); });
 
     initLinks();
-    applyLang();
+    initSpecimens();
+    initRegister();
+    initTraits();
+    render();
     startField();
     tickCountdown();
     setInterval(tickCountdown, 1000);
 
     if (!contract) {
-      if (C.contractAddress) console.error("config.js: contractAddress geçersiz");
+      if (C.contractAddress) console.error("config.js: invalid contractAddress");
       return;
     }
     loadInfo();
     setInterval(() => { if (!document.hidden && !state.busy) loadInfo(); }, REFRESH_MS);
 
-    // Cüzdanlar sayfaya biraz geç enjekte olabilir: kısa bir süre sonra sessizce yeniden bağlan.
+    // Wallets may inject slightly after initial load: attempt silent reconnect briefly after startup.
     setTimeout(async () => {
       let saved = "";
       try { saved = localStorage.getItem("qwallet") || ""; } catch (_) {}

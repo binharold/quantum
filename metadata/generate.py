@@ -1,31 +1,31 @@
 #!/usr/bin/env python3
 """
-Superposed / QuantumNFT — metadata ve yapay zeka prompt üreticisi.
-Sadece Python 3.8+ standart kütüphanesi gerekir (ek kurulum yok).
+Superposed / QuantumNFT — metadata and AI image prompt generator.
+Requires only Python 3.8+ standard library (zero external dependencies).
 
-Komutlar (sırasıyla):
+Commands (in order):
 
   1) python3 generate.py plan
-       collection.json'daki nadirlik oranlarına göre her NFT'nin özelliklerini
-       belirler ve yapay zekaya vereceğin prompt'ları üretir.
-       Çıktılar:  out/plan.csv   out/prompts.txt   out/rarity.md
+       Assigns unique trait combinations for each NFT from collection.json
+       rarity weights and outputs AI prompts.
+       Outputs:  out/plan.csv   out/prompts.txt   out/rarity.md
 
-  2) (Resimleri üret: out/prompts.txt içindeki N. satırın resmini N.png diye kaydet.
-      Hepsini images/ klasörüne koy: images/1.png ... images/512.png)
+  2) (Generate images: save line N's prompt output as N.png inside images/:
+      images/1.png ... images/512.png)
 
   3) python3 generate.py provenance --images-dir images
-       Tüm resimlerin parmak izini (SHA-256) çıkarır. Mint'ten ÖNCE bu kodu
-       Twitter/Discord'da paylaş: sonradan resimleri değiştirmediğinin kanıtıdır.
+       Computes the combined SHA-256 fingerprint of all images. Publish this hash
+       before minting starts to prove images are never swapped afterward.
 
-  4) python3 generate.py hidden --image-cid <GIZLI_RESIM_CID>
-       Açılıştan önce herkesin göreceği tek JSON'u üretir: out/hidden.json
+  4) python3 generate.py hidden --image-cid <HIDDEN_IMAGE_CID>
+       Generates the single pre-reveal JSON metadata file: out/hidden.json
 
-  5) Mint bitince (açılış / "collapse"):
-     python3 generate.py metadata --image-cid <RESIMLER_KLASOR_CID> --seed <BLOK_HASH>
-       Her token için metadata dosyasını üretir: out/metadata/1 ... out/metadata/512
-       (Uzantısız! Kontrat linki ipfs://CID/7 şeklinde kurar.)
-       --seed verilirse token -> resim eşleşmesi önceden duyurulan bir blok
-       hash'iyle adilce karıştırılır (kimse nadir olanı önceden bilip kapamaz).
+  5) After minting concludes (reveal / "collapse"):
+     python3 generate.py metadata --image-cid <IMAGES_FOLDER_CID> --seed <BLOCK_HASH>
+       Generates metadata files for every token: out/metadata/1 ... out/metadata/512
+       (Extensionless! Contract resolves ipfs://CID/7.)
+       When --seed is provided, token -> image mapping is fairly shuffled with
+       a pre-announced Starknet block hash.
 """
 
 import argparse
@@ -45,19 +45,19 @@ def load_config(path):
     with open(path, encoding="utf-8") as f:
         cfg = json.load(f)
     if int(cfg["supply"]) <= 0:
-        sys.exit("supply 0'dan büyük olmalı")
+        sys.exit("supply must be greater than 0")
     for trait in cfg["traits"]:
         if not trait["values"]:
-            sys.exit(f"'{trait['type']}' özelliğinin hiç değeri yok")
+            sys.exit(f"Trait '{trait['type']}' has no values defined")
         for v in trait["values"]:
             if v["weight"] <= 0:
-                sys.exit(f"'{trait['type']}' / '{v['name']}' ağırlığı 0'dan büyük olmalı")
+                sys.exit(f"Weight for '{trait['type']}' / '{v['name']}' must be greater than 0")
     return cfg
 
 
 def exact_counts(values, supply):
-    """Ağırlıkları tam adetlere çevirir (en büyük kalan yöntemi).
-    Böylece 'Q-Day sadece 5 tane' gibi kesin nadirlikler elde edilir."""
+    """Converts weights to exact integer counts via largest remainder method,
+    guaranteeing deterministic counts such as 'exactly 5 Q-Day tokens'."""
     total = sum(v["weight"] for v in values)
     raw = [v["weight"] * supply / total for v in values]
     counts = [int(x) for x in raw]
@@ -65,7 +65,7 @@ def exact_counts(values, supply):
     order = sorted(range(len(values)), key=lambda i: raw[i] - counts[i], reverse=True)
     for i in order[:remainder]:
         counts[i] += 1
-    # Her değerden en az 1 tane olsun (çok küçük koleksiyonlarda bile)
+    # Ensure every value appears at least once even on tiny test supplies
     for i, c in enumerate(counts):
         if c == 0:
             j = counts.index(max(counts))
@@ -91,7 +91,7 @@ def build_plan(cfg):
     def key(row):
         return tuple(v["name"] for v in row)
 
-    # Aynı kombinasyon iki kez çıkmasın: çakışanların bir özelliğini başka satırla takas et.
+    # Ensure every combination is unique by swapping a colliding trait with another row.
     for _ in range(10000):
         seen = {}
         dup = None
@@ -109,7 +109,7 @@ def build_plan(cfg):
         a[t], b[t] = b[t], a[t]
         rows[dup], rows[j] = tuple(a), tuple(b)
     else:
-        sys.exit("Benzersiz kombinasyon bulunamadı: özellik/değer sayısını artır.")
+        sys.exit("Could not find unique combinations: add more traits or values.")
     return rows
 
 
@@ -135,30 +135,30 @@ def cmd_plan(cfg, args):
             w.writerow([n] + [v["name"] for v in row] + [make_prompt(cfg, row)])
 
     with open(os.path.join(OUT, "prompts.txt"), "w", encoding="utf-8") as f:
-        f.write(f"# Negatif prompt (destekleyen araçlarda kullan): {cfg['negative_prompt']}\n")
-        f.write("# Her satırın resmini satır numarasıyla kaydet: 1.png, 2.png, ...\n\n")
+        f.write(f"# Negative prompt (use in tools that support it): {cfg['negative_prompt']}\n")
+        f.write("# Save each line's artwork using its line number: 1.png, 2.png, ...\n\n")
         for n, row in enumerate(rows, start=1):
             f.write(f"{n}: {make_prompt(cfg, row)}\n")
 
     with open(os.path.join(OUT, "rarity.md"), "w", encoding="utf-8") as f:
         supply = len(rows)
-        f.write(f"# {cfg['name']} — nadirlik tablosu ({supply} adet)\n\n")
+        f.write(f"# {cfg['name']} — Rarity Table ({supply} items)\n\n")
         for idx, trait in enumerate(cfg["traits"]):
             c = Counter(row[idx]["name"] for row in rows)
-            f.write(f"## {trait['type']}\n\n| Değer | Adet | Oran |\n|---|---:|---:|\n")
+            f.write(f"## {trait['type']}\n\n| Value | Count | Share |\n|---|---:|---:|\n")
             for v in trait["values"]:
                 n = c[v["name"]]
-                label = v["name"].replace("|", "\\|")  # markdown tablosunu bozmasın
+                label = v["name"].replace("|", "\\|")  # escape pipes for markdown tables
                 f.write(f"| {label} | {n} | {100 * n / supply:.1f}% |\n")
             f.write("\n")
 
-    print(f"{len(rows)} NFT planlandı -> out/plan.csv, out/prompts.txt, out/rarity.md")
+    print(f"Planned {len(rows)} NFTs -> out/plan.csv, out/prompts.txt, out/rarity.md")
 
 
 def read_plan():
     path = os.path.join(OUT, "plan.csv")
     if not os.path.exists(path):
-        sys.exit("Önce 'python3 generate.py plan' çalıştır.")
+        sys.exit("Run 'python3 generate.py plan' first.")
     with open(path, encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
@@ -167,7 +167,7 @@ def check_images(images_dir, count, ext):
     missing = [n for n in range(1, count + 1)
                if not os.path.exists(os.path.join(images_dir, f"{n}.{ext}"))]
     if missing:
-        sys.exit(f"Eksik resim(ler): {missing[:20]}{' ...' if len(missing) > 20 else ''}")
+        sys.exit(f"Missing image(s): {missing[:20]}{' ...' if len(missing) > 20 else ''}")
 
 
 def cmd_provenance(cfg, args):
@@ -180,10 +180,10 @@ def cmd_provenance(cfg, args):
     combined = hashlib.sha256("".join(digests).encode()).hexdigest()
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "provenance.txt"), "w", encoding="utf-8") as f:
-        f.write(f"PROVENANCE (tüm resimlerin birleşik SHA-256'sı): {combined}\n\n")
+        f.write(f"PROVENANCE (combined SHA-256 of all images): {combined}\n\n")
         for n, d in enumerate(digests, start=1):
             f.write(f"{n}.{args.ext} {d}\n")
-    print("Provenance hash (mint'ten ÖNCE paylaş):")
+    print("Provenance hash (publish BEFORE mint opens):")
     print(combined)
 
 
@@ -193,7 +193,7 @@ def validate_cid(cid):
         cid = cid[len("ipfs://"):]
     cid = cid.strip("/")
     if not cid or "/" in cid or " " in cid:
-        sys.exit("CID'yi sadece kod olarak ver (ör. bafybei...); ipfs:// veya klasör yolu ekleme.")
+        sys.exit("Provide only the bare CID (e.g. bafybei...); do not include ipfs:// or folder paths.")
     return cid
 
 
@@ -210,12 +210,12 @@ def cmd_hidden(cfg, args):
         data["external_url"] = cfg["external_url"]
     with open(os.path.join(OUT, "hidden.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
-    print("out/hidden.json hazır. Bunu IPFS'e TEK dosya olarak yükle;")
-    print("kontrata unrevealed_uri olarak ipfs://<hidden.json CID> ver.")
+    print("out/hidden.json is ready. Upload it to IPFS as a SINGLE file;")
+    print("pass ipfs://<hidden.json CID> as unrevealed_uri to the contract.")
 
 
 def shuffled_mapping(count, seed_text):
-    """token_id -> image_number. seed yoksa birebir (1->1, 2->2 ...)."""
+    """token_id -> image_number. Without a seed, maps 1:1 (1->1, 2->2 ...)."""
     numbers = list(range(1, count + 1))
     if seed_text:
         s = seed_text.strip().lower()
@@ -237,7 +237,7 @@ def cmd_metadata(cfg, args):
     for old in os.listdir(meta_dir):
         os.remove(os.path.join(meta_dir, old))
 
-    # 512 = 2^9: her token 9 kübitlik bir yazmacın bir taban durumu, ör. #1 -> |000000000⟩
+    # 512 = 2^9: each token maps to a 9-qubit register basis state, e.g. #1 -> |000000000⟩
     bits = max(1, (len(plan) - 1).bit_length())
     with open(os.path.join(OUT, "reveal_map.csv"), "w", newline="", encoding="utf-8") as mf:
         w = csv.writer(mf)
@@ -255,35 +255,35 @@ def cmd_metadata(cfg, args):
             }
             if cfg.get("external_url"):
                 data["external_url"] = cfg["external_url"]
-            # Uzantısız dosya adı: kontrat ipfs://<CID>/<token_id> adresini okur.
+            # Extensionless filename: the contract resolves ipfs://<CID>/<token_id>.
             with open(os.path.join(meta_dir, str(token_id)), "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
             w.writerow([token_id, image_number])
 
-    print(f"{len(plan)} metadata dosyası -> out/metadata/  (uzantısız: 1, 2, 3 ...)")
-    print("Bu KLASÖRÜ IPFS'e yükle, sonra kontratta: reveal(\"ipfs://<METADATA_CID>/\")")
+    print(f"{len(plan)} metadata files -> out/metadata/  (extensionless: 1, 2, 3 ...)")
+    print("Upload this FOLDER to IPFS, then call on contract: reveal(\"ipfs://<METADATA_CID>/\")")
     if args.seed:
-        print(f"Karıştırma seed'i: {args.seed}  -> eşleşme listesi out/reveal_map.csv")
+        print(f"Shuffle seed: {args.seed}  -> mapping written to out/reveal_map.csv")
 
 
 def main():
-    p = argparse.ArgumentParser(description="Superposed metadata araçları")
+    p = argparse.ArgumentParser(description="Superposed metadata & prompt generator")
     p.add_argument("--config", default=os.path.join(HERE, "collection.json"))
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("plan", help="özellikleri ve prompt'ları üret")
+    sub.add_parser("plan", help="generate trait combinations and AI prompts")
 
-    pv = sub.add_parser("provenance", help="resimlerin parmak izini çıkar")
+    pv = sub.add_parser("provenance", help="compute combined SHA-256 provenance hash")
     pv.add_argument("--images-dir", required=True)
     pv.add_argument("--ext", default="png")
 
-    ph = sub.add_parser("hidden", help="açılış öncesi gizli JSON'u üret")
+    ph = sub.add_parser("hidden", help="generate pre-reveal hidden.json")
     ph.add_argument("--image-cid", required=True)
 
-    pm = sub.add_parser("metadata", help="açılış metadata klasörünü üret")
+    pm = sub.add_parser("metadata", help="generate final reveal metadata folder")
     pm.add_argument("--image-cid", required=True)
-    pm.add_argument("--seed", default="", help="önceden duyurulan blok hash'i (0x...)")
-    pm.add_argument("--images-dir", default="", help="verilirse eksik resim kontrolü yapar")
+    pm.add_argument("--seed", default="", help="pre-announced Starknet block hash (0x...)")
+    pm.add_argument("--images-dir", default="", help="if set, verifies all image files exist")
     pm.add_argument("--ext", default="png")
 
     args = p.parse_args()

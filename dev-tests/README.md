@@ -1,7 +1,6 @@
-# Site testleri (isteğe bağlı)
+# Site E2E Tests (optional)
 
-Mint sitesini ve yönetim panelini sahte cüzdan + sahte RPC ile uçtan uca test eder ve
-üretilen işlem verisini starknet.js ile karşılaştırır. Siteyi yayınlamak için GEREKMEZ.
+End-to-end Playwright test suite for the mint site and owner admin panel using a mock Starknet wallet + mock JSON-RPC, cross-checking generated calldata against `starknet.js`. Not required for static deployment.
 
 ```bash
 cd dev-tests && npm init -y && npm i starknet@10 playwright && npx playwright install chromium

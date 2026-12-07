@@ -1,32 +1,31 @@
 // =====================================================================
-//  SİTE AYARLARI — sadece bu dosyayı düzenlemen yeterli.
+//  SITE CONFIGURATION — edit only this file before deploying.
 // =====================================================================
 window.QCONFIG = {
-  // "mainnet" veya "sepolia" (önce sepolia'da dene!)
+  // "mainnet" or "sepolia" (test thoroughly on Sepolia first!)
   network: "mainnet",
 
-  // Kontratı deploy edince çıkan adres. Boş bırakırsan site "yakında" modunda açılır.
+  // Deployed contract address. Leave empty to keep the site in "Coming soon" preview mode.
   contractAddress: "",
 
-  // Ödeme token'ı. Site, kontrattan okunan adresin bununla AYNI olduğunu kontrol eder
-  // (aynı değilse mint butonu kapanır). Bu adres hem mainnet hem sepolia'daki resmi STRK'dır.
+  // Payment token. The UI verifies that the token returned by the contract matches
+  // this address (otherwise the mint button stays disabled). Official STRK on mainnet & sepolia.
   paymentToken: "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
   tokenSymbol: "STRK",
   tokenDecimals: 18,
 
-  // Kontrat deploy edilmeden önce sitede görünecek değerler
+  // Values shown before the contract is deployed
   preview: {
     supply: 512,
     price: "44",
     maxPerWallet: 5,
   },
 
-  // İsteğe bağlı: mint açılış zamanı (geri sayım için). Örn: "2027-01-15T18:00:00Z"
+  // Optional mint start timestamp for countdown (ISO-8601 UTC), e.g. "2027-01-15T18:00:00Z"
   mintStartsAt: "",
 
-  // Okuma için kullanılan herkese açık RPC adresleri (sırayla denenir).
-  // Daha stabil olması için Alchemy / Infura / Chainstack'ten ücretsiz anahtarlı
-  // bir adres alıp EN BAŞA ekleyebilirsin.
+  // Public JSON-RPC endpoints (tried sequentially with automatic failover).
+  // For higher reliability, prepend a free API endpoint from Alchemy, Infura, or Chainstack.
   rpcUrls: {
     mainnet: [
       "https://api.zan.top/public/starknet-mainnet/rpc/v0_10",
@@ -45,7 +44,7 @@ window.QCONFIG = {
     sepolia: "https://sepolia.voyager.online",
   },
 
-  // Koleksiyon pazar yerinde listelenince linkini koy (ör. Element / Pyramid sayfası)
+  // Add your marketplace collection URL once listed (e.g. Element, Pyramid, or Flex)
   marketplaceUrl: "",
 
   links: {

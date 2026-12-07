@@ -2,7 +2,7 @@
   "name": "Superposed",
   "symbol": "QBIT",
   "description": "512 quantum entities living on Starknet, the chain built on post-quantum STARK proofs. Every Superposed exists in all states at once until it is observed. Hold one, become an Observer.",
-  "external_url": "",
+  "external_url": "https://binharold.github.io/quantum/",
   "supply": 512,
   "seed": 20261206,
 

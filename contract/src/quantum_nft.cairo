@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
 //
-// QuantumNFT — Starknet ERC-721 koleksiyon kontratı
-// OpenZeppelin Contracts for Cairo v4.0.1 üzerine kuruludur.
+// QuantumNFT — Starknet ERC-721 collection contract
+// Built on OpenZeppelin Contracts for Cairo v4.0.1.
 //
-// Özellikler:
-//   * STRK (veya başka bir ERC-20) ile ücretli public mint
-//   * Sahibin ücretsiz mint'i (owner_mint) ve toplu dağıtım (airdrop)
-//   * Fiyat, cüzdan başı limit, satış açık/kapalı sonradan değiştirilebilir
-//   * Maksimum arz SADECE azaltılabilir (alıcıyı korur, asla artırılamaz)
-//   * Gizli açılış: "Superposition" (tüm NFT'ler aynı gizli görsel) -> "Collapse" (reveal)
-//   * Metadata kalıcı olarak dondurulabilir (freeze)
-//   * ERC-2981 royalty bilgisi (varsayılan %5, sahibi değiştirebilir)
-//   * Ödemeler kontratta BEKLEMEZ, doğrudan treasury cüzdanına gider
-//   * Yükseltilemez (upgradeable DEĞİL): kod deploy edildikten sonra değişmez
-//   * İki adımlı sahiplik devri (yanlış adrese devri önler)
+// Features:
+//   * Paid public mint via STRK (or any ERC-20 token)
+//   * Owner free mint (owner_mint) and batch distribution (airdrop)
+//   * Price, per-wallet limit, and sale toggle are owner-configurable
+//   * Max supply can ONLY be reduced (protects collectors; never inflatable)
+//   * Hidden reveal: "Superposition" (single pre-reveal artifact) -> "Collapse" (reveal)
+//   * Metadata can be permanently frozen (freeze_metadata)
+//   * ERC-2981 royalty metadata (5% default, configurable by owner)
+//   * Payments NEVER sit in the contract; routed directly to treasury
+//   * Non-upgradeable: contract code is immutable after deployment
+//   * Two-step ownership transfer (prevents accidental transfer to wrong address)
 
 use starknet::ContractAddress;
 
-/// Mint sayfasının ihtiyaç duyduğu her şey tek çağrıda.
+/// Everything the mint frontend needs in a single RPC call.
 #[derive(Copy, Drop, Serde, PartialEq, Debug)]
 pub struct MintInfo {
     pub total_minted: u256,
@@ -31,12 +31,12 @@ pub struct MintInfo {
 
 #[starknet::interface]
 pub trait IQuantumNFT<TState> {
-    // ---- Herkes ----
-    /// `quantity` adet NFT mint eder. Önce ödeme token'ı için
-    /// `quantity * mint_price` kadar approve gerekir (site bunu tek işlemde yapar).
+    // ---- Public ----
+    /// Mints `quantity` NFTs. Caller must first approve
+    /// `quantity * mint_price` of the payment token (handled atomically by the dApp).
     fn mint(ref self: TState, quantity: u32);
 
-    // ---- Görüntüleme (view) ----
+    // ---- View ----
     fn mint_info(self: @TState) -> MintInfo;
     fn total_supply(self: @TState) -> u256;
     fn max_supply(self: @TState) -> u256;
@@ -49,7 +49,7 @@ pub trait IQuantumNFT<TState> {
     fn is_revealed(self: @TState) -> bool;
     fn is_metadata_frozen(self: @TState) -> bool;
 
-    // ---- Sadece sahip (owner) ----
+    // ---- Owner only ----
     fn owner_mint(ref self: TState, to: ContractAddress, quantity: u32);
     fn airdrop(ref self: TState, recipients: Span<ContractAddress>);
     fn set_sale_active(ref self: TState, active: bool);
@@ -89,13 +89,13 @@ pub mod QuantumNFT {
     impl ERC721MixinImpl = ERC721Component::ERC721MixinImpl<ContractState>;
     impl ERC721InternalImpl = ERC721Component::InternalImpl<ContractState>;
 
-    // Ownable (iki adımlı devir: transfer_ownership + accept_ownership)
+    // Ownable (two-step transfer: transfer_ownership + accept_ownership)
     #[abi(embed_v0)]
     impl OwnableTwoStepMixinImpl =
         OwnableComponent::OwnableTwoStepMixinImpl<ContractState>;
     impl OwnableInternalImpl = OwnableComponent::InternalImpl<ContractState>;
 
-    // ERC2981 royalty (royalty_info + sahibin yönetim fonksiyonları)
+    // ERC2981 royalty (royalty_info + owner management entry points)
     #[abi(embed_v0)]
     impl ERC2981Impl = ERC2981Component::ERC2981Impl<ContractState>;
     #[abi(embed_v0)]
@@ -103,11 +103,11 @@ pub mod QuantumNFT {
         ERC2981Component::ERC2981AdminOwnableImpl<ContractState>;
     impl ERC2981InternalImpl = ERC2981Component::InternalImpl<ContractState>;
 
-    /// Tek bir public mint işleminde en fazla bu kadar NFT.
+    /// Maximum NFTs per public mint transaction.
     pub const MAX_PER_TX: u32 = 20;
-    /// owner_mint / airdrop için tek işlemdeki üst sınır (işlem boyutu limiti için).
+    /// Upper bound per owner_mint / airdrop batch (to stay within tx size limits).
     pub const MAX_OWNER_BATCH: u32 = 100;
-    /// Varsayılan royalty: 500 / 10_000 = %5
+    /// Default royalty: 500 / 10_000 = 5%
     pub const DEFAULT_ROYALTY_BPS: u128 = 500;
     /// ASCII '/'
     const SLASH: u8 = 47;
@@ -219,17 +219,17 @@ pub mod QuantumNFT {
         pub base_uri: ByteArray,
     }
 
-    /// EIP-4906: pazar yerlerine "metadata değişti, yenile" sinyali.
+    /// EIP-4906: signal marketplaces to refresh token metadata.
     #[derive(Drop, starknet::Event)]
     pub struct BatchMetadataUpdate {
         pub from_token_id: u256,
         pub to_token_id: u256,
     }
 
-    /// owner: koleksiyon sahibi (kendi ana cüzdanın). Deploy eden hesap farklı olabilir.
-    /// unrevealed_uri: açılış öncesi TÜM NFT'lerin göstereceği tek JSON (ipfs://.../hidden.json).
-    /// mint_price: en küçük birimde (STRK 18 ondalık: 44 STRK = 44000000000000000000).
-    /// max_per_wallet: 0 = sınırsız.
+    /// owner: collection owner (your main wallet). The deployer account can be separate.
+    /// unrevealed_uri: single JSON shown by ALL NFTs before reveal (ipfs://.../hidden.json).
+    /// mint_price: in base units (STRK 18 decimals: 44 STRK = 44000000000000000000).
+    /// max_per_wallet: 0 = unlimited.
     #[constructor]
     fn constructor(
         ref self: ContractState,
@@ -259,8 +259,8 @@ pub mod QuantumNFT {
         self.unrevealed_uri.write(unrevealed_uri);
     }
 
-    /// token_uri: açılıştan önce herkes aynı gizli JSON'u görür ("superposition"),
-    /// açılıştan sonra base_uri + token_id ("collapse").
+    /// token_uri: pre-reveal returns the shared hidden JSON ("superposition");
+    /// post-reveal returns base_uri + token_id ("collapse").
     impl ERC721TokenURIImpl of ERC721Component::ERC721TokenURITrait<ContractState> {
         fn token_uri(
             self: @ERC721Component::ComponentState<ContractState>, token_id: u256,
@@ -278,7 +278,7 @@ pub mod QuantumNFT {
     #[abi(embed_v0)]
     impl QuantumNFTImpl of IQuantumNFT<ContractState> {
         fn mint(ref self: ContractState, quantity: u32) {
-            // 1) Kontroller
+            // 1) Checks
             assert(self.sale_active.read(), Errors::SALE_NOT_ACTIVE);
             assert(quantity > 0, Errors::ZERO_QUANTITY);
             assert(quantity <= MAX_PER_TX, Errors::TX_LIMIT);
@@ -290,12 +290,12 @@ pub mod QuantumNFT {
                 assert(new_count <= limit, Errors::WALLET_LIMIT);
             }
 
-            // 2) Durum güncellemeleri (dış çağrıdan ÖNCE: checks-effects-interactions)
+            // 2) State updates (BEFORE external calls: checks-effects-interactions)
             self.minted_by.write(caller, new_count);
             let first_token_id = self._mint_batch(caller, quantity);
 
-            // 3) Ödeme: doğrudan treasury'ye. Kontrat hiç para tutmaz.
-            // Başarısız olursa tüm işlem (mint dahil) geri alınır.
+            // 3) Payment: routed directly to treasury. Contract holds zero funds.
+            // If transfer fails, the entire transaction (including mint) reverts.
             let amount_paid = self.mint_price.read() * quantity.into();
             if amount_paid > 0 {
                 let token = IERC20Dispatcher { contract_address: self.payment_token.read() };
@@ -319,7 +319,7 @@ pub mod QuantumNFT {
         }
 
         fn total_supply(self: @ContractState) -> u256 {
-            // Yakma (burn) yok, bu yüzden basılan adet = toplam arz.
+            // No burning, so minted count == total supply.
             self.total_minted.read()
         }
 
@@ -359,10 +359,10 @@ pub mod QuantumNFT {
             self.metadata_frozen.read()
         }
 
-        // ---------------- Sadece sahip ----------------
+        // ---------------- Owner only ----------------
 
-        /// Ücretsiz mint (ekip, ödül, iş birlikleri). Satış kapalıyken de çalışır,
-        /// cüzdan limitine takılmaz ama maksimum arzı asla aşamaz.
+        /// Free mint (team reserve, rewards, collaborations). Works even while sale is paused,
+        /// bypasses per-wallet limit, but never exceeds max supply.
         fn owner_mint(ref self: ContractState, to: ContractAddress, quantity: u32) {
             self.ownable.assert_only_owner();
             assert(quantity > 0, Errors::ZERO_QUANTITY);
@@ -371,7 +371,7 @@ pub mod QuantumNFT {
             self.emit(Minted { to, first_token_id, quantity, amount_paid: 0 });
         }
 
-        /// Listede her adrese 1 NFT gönderir (en fazla 100 adres / işlem).
+        /// Sends 1 NFT to each address in the list (max 100 addresses per tx).
         fn airdrop(ref self: ContractState, recipients: Span<ContractAddress>) {
             self.ownable.assert_only_owner();
             let count = recipients.len();
@@ -414,15 +414,15 @@ pub mod QuantumNFT {
         fn set_treasury(ref self: ContractState, new_treasury: ContractAddress) {
             self.ownable.assert_only_owner();
             assert(new_treasury.is_non_zero(), Errors::ZERO_ADDRESS);
-            // Bu iki adrese giden ödeme sonsuza dek kilitlenir (kontratta çekme fonksiyonu yok).
+            // Payments sent to either address would be permanently locked (no withdraw function).
             assert(new_treasury != get_contract_address(), Errors::INVALID_TREASURY);
             assert(new_treasury != self.payment_token.read(), Errors::INVALID_TREASURY);
             self.treasury.write(new_treasury);
             self.emit(TreasuryChanged { new_treasury });
         }
 
-        /// Arzı sadece AZALTIR (ör. satış yavaşsa koleksiyonu basılan adette kapatmak için).
-        /// Basılmış miktarın altına inemez, asla artırılamaz.
+        /// ONLY reduces max supply (e.g. to close the collection at the minted count).
+        /// Cannot drop below total_minted and can never be increased.
         fn reduce_max_supply(ref self: ContractState, new_max_supply: u256) {
             self.ownable.assert_only_owner();
             let old_max_supply = self.max_supply.read();
@@ -440,15 +440,15 @@ pub mod QuantumNFT {
             self._emit_metadata_refresh();
         }
 
-        /// Açılış ("collapse"): base_uri'yi ayarlar ve gerçek metadata'yı gösterir.
-        /// Dondurulmadan önce yanlışlık düzeltmek için tekrar çağrılabilir.
-        /// base_uri "/" ile bitmeli: ipfs://<CID>/  -> token 7 = ipfs://<CID>/7
+        /// Reveal ("collapse"): sets base_uri and switches token_uri to revealed metadata.
+        /// Can be re-called before freezing to fix typos.
+        /// base_uri must end with "/": ipfs://<CID>/  -> token 7 = ipfs://<CID>/7
         fn reveal(ref self: ContractState, base_uri: ByteArray) {
             self.ownable.assert_only_owner();
             assert(!self.metadata_frozen.read(), Errors::METADATA_FROZEN);
             let len = base_uri.len();
             assert(len > 0, Errors::EMPTY_URI);
-            // "ipfs://CID" + "7" = bozuk link olur; "/" ile bitmesini zorunlu tutuyoruz.
+            // "ipfs://CID" + "7" would break URI resolution; enforce trailing "/".
             let last_char: u8 = base_uri.at(len - 1).unwrap();
             assert(last_char == SLASH, Errors::MISSING_SLASH);
             self.erc721._set_base_uri(base_uri.clone());
@@ -457,7 +457,7 @@ pub mod QuantumNFT {
             self._emit_metadata_refresh();
         }
 
-        /// Metadata'yı KALICI olarak kilitler. Geri alınamaz. Sadece açılıştan sonra.
+        /// PERMANENTLY freezes metadata. Irreversible. Only callable after reveal.
         fn freeze_metadata(ref self: ContractState) {
             self.ownable.assert_only_owner();
             assert(self.revealed.read(), Errors::NOT_REVEALED);
@@ -469,8 +469,8 @@ pub mod QuantumNFT {
 
     #[generate_trait]
     impl InternalImpl of InternalTrait {
-        /// Sıradaki `quantity` token'ı `to` adresine basar ve ilk token id'sini döner.
-        /// Token id'leri 1'den başlar (1..max_supply), metadata dosya adlarıyla birebir.
+        /// Mints the next `quantity` sequential tokens to `to` and returns the first token ID.
+        /// Token IDs start at 1 (1..max_supply), matching metadata filenames 1:1.
         fn _mint_batch(ref self: ContractState, to: ContractAddress, quantity: u32) -> u256 {
             let minted = self.total_minted.read();
             let new_total = minted + quantity.into();
@@ -480,7 +480,7 @@ pub mod QuantumNFT {
             let first_token_id = minted + 1;
             let mut token_id = first_token_id;
             while token_id <= new_total {
-                // `mint` (safe_mint değil): alıcıya dış çağrı yapmaz -> reentrancy yok.
+                // `mint` (not safe_mint): makes zero external call to recipient -> no reentrancy.
                 self.erc721.mint(to, token_id);
                 token_id += 1;
             }

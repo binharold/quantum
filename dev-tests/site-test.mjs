@@ -1,4 +1,4 @@
-// Uçtan uca site testi: sahte RPC + sahte cüzdan ile.
+// End-to-end site test suite: mock Starknet JSON-RPC + mock wallet provider.
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import http from 'node:http';
@@ -10,7 +10,7 @@ const SITE = new URL('../site', import.meta.url).pathname.replace(/\/$/, '');
 const SHOTS = new URL('./shots', import.meta.url).pathname;
 fs.mkdirSync(SHOTS, { recursive: true });
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {
   const p = path.join(SITE, decodeURIComponent(new URL(req.url, 'http://x').pathname === '/' ? '/index.html' : new URL(req.url, 'http://x').pathname));
   if (!p.startsWith(SITE) || !fs.existsSync(p)) { res.writeHead(404); return res.end(); }
@@ -98,7 +98,7 @@ async function setupLive(page, chain, opts) {
 const browser = await chromium.launch();
 const consoleErrors = [];
 
-// ---------- A) Önizleme modu (kontrat yok) ----------
+// ---------- A) Preview mode (no deployed contract) ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
@@ -112,13 +112,14 @@ const consoleErrors = [];
   check((await page.textContent('#maxSupply')).trim() === '512', 'preview: supply 512');
   await page.screenshot({ path: `${SHOTS}/preview-desktop.png` });
   await page.screenshot({ path: `${SHOTS}/preview-desktop-full.png`, fullPage: true });
-  // Türkçe
-  await page.click('#langBtn');
-  check((await page.textContent('.tagline')).includes('Gözlemlenene'), 'i18n: Turkish tagline');
-  check((await page.textContent('#mintBtnText')).trim() === 'Yakında', 'i18n: Turkish button');
-  await page.screenshot({ path: `${SHOTS}/preview-desktop-tr.png` });
-  await page.click('#langBtn');
-  check((await page.textContent('.tagline')).includes('Until you observe'), 'i18n: back to English');
+
+  // Interactive Specimen Inspector & 9-Qubit Register checks
+  await page.click('[data-spec="qday"]');
+  check((await page.textContent('#specTitle')).includes('Post-Quantum Sovereign'), 'specimen inspector: qday updates title');
+  await page.click('[data-spec="unobserved"]');
+  check((await page.textContent('#regKet')).trim() === '|010011101⟩', 'register: initial ket |010011101⟩');
+  await page.click('[data-q="0"]');
+  check((await page.textContent('#regKet')).trim() === '|110011101⟩', 'register: clicking q8 flips MSB to |110011101⟩');
   await ctx.close();
 
   const m = await browser.newContext({ ...devices['iPhone 13'] });
@@ -132,7 +133,7 @@ const consoleErrors = [];
   await m.close();
 }
 
-// ---------- B) Canlı mod: bağlan + 3 adet mint ----------
+// ---------- B) Live mode: connect wallet + mint 3 ----------
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'en-US' });
   const page = await ctx.newPage();
@@ -168,7 +169,7 @@ const consoleErrors = [];
   await ctx.close();
 }
 
-// ---------- C) Yanlış ağ, satış kapalı, tükendi, limit, bakiye ----------
+// ---------- C) Wrong network, paused sale, sold out, wallet limit, balance ----------
 async function labelFor(chain, opts, label) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, locale: 'en-US' });
   const page = await ctx.newPage();
@@ -198,7 +199,7 @@ async function labelFor(chain, opts, label) {
 (await labelFor('0x534e5f4d41494e', { mintedByMe: 5 }, 'Wallet limit reached')).ctx.close();
 (await labelFor('0x534e5f4d41494e', { balance: 10n ** 18n }, 'Not enough STRK')).ctx.close();
 {
-  // Arz bitmeye yakın: en fazla kalan kadar seçilebilmeli
+  // Near max supply: quantity capped by remaining supply
   const { ctx, page } = await labelFor('0x534e5f4d41494e', { minted: 510n, limit: 0 }, 'Mint 1');
   for (let k = 0; k < 5; k++) await page.click('#qtyPlus', { force: true });
   check((await page.textContent('#qty')).trim() === '2', 'quantity capped by remaining supply');

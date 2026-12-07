@@ -6,52 +6,95 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src https:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>SUPERPOSED — Quantum NFTs on Starknet</title>
-  <meta name="description" content="512 quantum entities on Starknet. Every Superposed exists in all states at once — until you observe it.">
-  <meta property="og:title" content="SUPERPOSED — Quantum NFTs on Starknet">
-  <meta property="og:description" content="512 quantum entities. Mint one, become an Observer.">
-  <meta name="theme-color" content="#05060f">
+  <title>SUPERPOSED — Quantum × Starknet ERC-721 Register</title>
+  <meta name="description" content="512 (2⁹) quantum entities native to Starknet. Secured by hash-based STARK validity proofs and non-upgradeable Cairo contracts. Mint with STRK, become an Observer.">
+  <meta property="og:title" content="SUPERPOSED — Quantum × Starknet ERC-721 Register">
+  <meta property="og:description" content="512 basis states on Starknet. Collapse a 9-qubit eigenstate in a single atomic STRK transaction.">
+  <meta name="theme-color" content="#07090e">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <canvas id="field" aria-hidden="true"></canvas>
-  <div class="scanlines" aria-hidden="true"></div>
 
   <header class="topbar">
-    <a class="brand" href="#top" aria-label="Superposed">
-      <span class="brand-ket">|ψ⟩</span><span class="brand-name">SUPERPOSED</span>
-    </a>
-    <nav class="topnav">
-      <a href="#how" data-i18n="nav_how">How</a>
-      <a href="#lore" data-i18n="nav_lore">Lore</a>
-      <a href="#states" data-i18n="nav_states">States</a>
-      <a href="#faq" data-i18n="nav_faq">FAQ</a>
-      <button class="lang" id="langBtn" type="button" aria-label="Language">TR</button>
-      <button class="btn btn-ghost" id="walletBtn" type="button" data-i18n="connect">Connect wallet</button>
-    </nav>
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="Superposed Starknet Home">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+          <circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"/>
+          <ellipse cx="16" cy="16" rx="13" ry="4.8" fill="none" stroke="#d9a756" stroke-width="1.4" transform="rotate(-28 16 16)"/>
+          <path d="M16 9.5 L17.6 14.4 L22.5 16 L17.6 17.6 L16 22.5 L14.4 17.6 L9.5 16 L14.4 14.4 Z" fill="#ec796b"/>
+        </svg>
+        <span class="brand-ket">|ψ⟩</span>
+        <span class="brand-name">SUPERPOSED</span>
+        <span class="net-chip" id="networkBadge">STARKNET</span>
+      </a>
+      <nav class="topnav" aria-label="Primary Navigation">
+        <a href="#starknet" data-i18n="nav_starknet">Starknet</a>
+        <a href="#specimens" data-i18n="nav_specimens">Specimens</a>
+        <a href="#register" data-i18n="nav_register">Register</a>
+        <a href="#states" data-i18n="nav_states">States</a>
+        <a href="#protocol" data-i18n="nav_protocol">Protocol</a>
+        <a href="#faq" data-i18n="nav_faq">FAQ</a>
+        <button class="btn btn-ghost" id="walletBtn" type="button" data-i18n="connect">Connect wallet</button>
+      </nav>
+    </div>
   </header>
 
   <main id="top">
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="dot"></span><span data-i18n="eyebrow">Built on Starknet · born for the post-quantum era</span></p>
-        <h1 class="glitch" data-text="SUPERPOSED">SUPERPOSED</h1>
+        <p class="kicker">
+          <svg class="stark-star" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M12 2 L14.2 9.8 L22 12 L14.2 14.2 L12 22 L9.8 14.2 L2 12 L9.8 9.8 Z" fill="currentColor"/>
+          </svg>
+          <span data-i18n="eyebrow">STARKNET · 2⁹ QUANTUM REGISTER · ERC-721</span>
+        </p>
+
+        <div class="title-lockup">
+          <h1>SUPERPOSED</h1>
+          <span class="title-coord" aria-hidden="true">|ψ⟩ ∈ ℂ⁵¹²</span>
+        </div>
+
         <p class="tagline" data-i18n="tagline">Until you observe it, it is everything at once.</p>
-        <p class="sub" data-i18n="sub">512 quantum entities living on the chain secured by STARK proofs. Mint one, collapse its wave function, become an Observer.</p>
-        <ul class="stats">
-          <li><span class="stat-num" id="statSupply">512</span><span class="stat-label" data-i18n="stat_supply">entities</span></li>
-          <li><span class="stat-num" id="statPrice">44</span><span class="stat-label" id="statPriceLabel">STRK</span></li>
-          <li><span class="stat-num" id="statLimit">5</span><span class="stat-label" data-i18n="stat_limit">per wallet</span></li>
+        <p class="sub" data-i18n="sub">512 quantum entities native to Starknet, anchored by hash-based STARK proofs and non-upgradeable Cairo contracts. Collapse a basis state in one atomic STRK transaction.</p>
+
+        <ul class="stats" aria-label="Collection Specifications">
+          <li>
+            <span class="stat-num" id="statSupply">512</span>
+            <span class="stat-label" data-i18n="stat_supply">2⁹ entities</span>
+          </li>
+          <li>
+            <span class="stat-num" id="statPrice">44</span>
+            <span class="stat-label" id="statPriceLabel">STRK</span>
+          </li>
+          <li>
+            <span class="stat-num" id="statLimit">5</span>
+            <span class="stat-label" data-i18n="stat_limit">per wallet</span>
+          </li>
         </ul>
+
+        <div class="stark-specs" aria-label="Starknet Architecture Telemetry">
+          <span data-i18n="spec_1">STARK Hash Proofs</span>
+          <span data-i18n="spec_2">Ready X &amp; Braavos</span>
+          <span data-i18n="spec_3">1-TX Exact Approve + Mint</span>
+          <span data-i18n="spec_4">72h Observation Window</span>
+          <span class="live-block" id="liveBlock" hidden></span>
+        </div>
       </div>
 
-      <div class="mint-card" id="mint">
-        <div class="orb" id="orb" aria-hidden="true">
-          <div class="orb-core"></div>
-          <div class="orb-ring r1"></div>
-          <div class="orb-ring r2"></div>
-          <div class="orb-ring r3"></div>
+      <aside class="mint-card" id="mint" aria-label="Mint Console">
+        <div class="mint-head">
+          <span class="mint-kicker" data-i18n="mint_head">UNOBSERVED SPECIMEN</span>
+          <span class="mint-net" id="mintNetwork">Starknet Mainnet</span>
+        </div>
+
+        <div class="orb" id="orb">
+          <div class="orb-reticle r1" aria-hidden="true"></div>
+          <div class="orb-reticle r2" aria-hidden="true"></div>
+          <div class="orb-frame">
+            <img src="assets/specimens/unobserved.png" alt="Unobserved Superposed quantum sphere in superposition" class="orb-art" width="800" height="800">
+          </div>
           <div class="orb-label" id="orbLabel">|0⟩ + |1⟩</div>
         </div>
 
@@ -66,20 +109,22 @@
           <p class="countdown" id="countdown" hidden></p>
         </div>
 
-        <div class="row">
-          <span class="muted" data-i18n="price">Price</span>
-          <span class="mono" id="priceText">44 STRK</span>
-        </div>
+        <div class="telemetry-box">
+          <div class="row">
+            <span class="muted" data-i18n="price">Price</span>
+            <span class="mono" id="priceText">44 STRK</span>
+          </div>
 
-        <div class="stepper" aria-label="Quantity">
-          <button type="button" id="qtyMinus" aria-label="-">−</button>
-          <output id="qty" aria-live="polite">1</output>
-          <button type="button" id="qtyPlus" aria-label="+">+</button>
-        </div>
+          <div class="stepper" aria-label="Quantity">
+            <button type="button" id="qtyMinus" aria-label="Decrease quantity">−</button>
+            <output id="qty" aria-live="polite">1</output>
+            <button type="button" id="qtyPlus" aria-label="Increase quantity">+</button>
+          </div>
 
-        <div class="row total">
-          <span data-i18n="total">Total</span>
-          <span class="mono" id="totalText">44 STRK</span>
+          <div class="row total">
+            <span data-i18n="total">Total</span>
+            <span class="mono" id="totalText">44 STRK</span>
+          </div>
         </div>
 
         <button class="btn btn-mint" id="mintBtn" type="button" disabled>
@@ -87,89 +132,351 @@
         </button>
 
         <p class="status" id="status" role="status" aria-live="polite"></p>
-        <p class="fineprint" data-i18n="fineprint">One transaction: approves the exact amount and mints. No unlimited approvals.</p>
+        <p class="fineprint" data-i18n="fineprint">One atomic transaction: approves the exact STRK amount and mints. Zero unlimited approvals.</p>
+      </aside>
+    </section>
+
+    <section class="section" id="starknet">
+      <div class="section-head">
+        <p class="section-kicker" data-i18n="sn_kicker">01 // CRYPTOGRAPHIC ARCHITECTURE</p>
+        <h2 data-i18n="sn_title">Why Quantum × Starknet</h2>
+        <p class="section-sub" data-i18n="sn_sub">While STARK proofs rely on collision-resistant hashes rather than elliptic curves, Starknet's native Account Abstraction enables modular post-quantum signature schemes—and its roadmap places full post-quantum L1 security ahead of the industry.</p>
+      </div>
+
+      <div class="compare-grid" role="region" aria-label="Starknet vs Legacy Chains Comparison">
+        <article class="compare-col legacy">
+          <header class="compare-head">
+            <span class="compare-tag" data-i18n="cmp_legacy_tag">LEGACY ARCHITECTURE</span>
+            <h3 data-i18n="cmp_legacy_t">Elliptic-Curve Chains (ECDSA / SNARK)</h3>
+          </header>
+          <dl class="compare-list">
+            <div class="compare-row">
+              <dt data-i18n="cmp_r1_k">Proof Math</dt>
+              <dd data-i18n="cmp_r1_l">Elliptic-curve pairings &amp; trusted setups—theoretically exposed to Shor's algorithm.</dd>
+            </div>
+            <div class="compare-row">
+              <dt data-i18n="cmp_r2_k">Account Model</dt>
+              <dd data-i18n="cmp_r2_l">Hard-coded ECDSA EOAs; cannot upgrade signature math without migrating addresses.</dd>
+            </div>
+            <div class="compare-row">
+              <dt data-i18n="cmp_r3_k">Mint Security</dt>
+              <dd data-i18n="cmp_r3_l">Two separate transactions and risky unlimited ERC-20 token approvals.</dd>
+            </div>
+            <div class="compare-row">
+              <dt data-i18n="cmp_r4_k">Contract Hygiene</dt>
+              <dd data-i18n="cmp_r4_l">Often upgradeable proxies holding pooled funds until manual withdrawal.</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="compare-col starknet">
+          <header class="compare-head">
+            <span class="compare-tag stark-tag" data-i18n="cmp_sn_tag">STARKNET ARCHITECTURE</span>
+            <h3 data-i18n="cmp_sn_t">Starknet Validity &amp; Cairo Vault</h3>
+          </header>
+          <dl class="compare-list">
+            <div class="compare-row">
+              <dt data-i18n="cmp_r1_k">Proof Math</dt>
+              <dd data-i18n="cmp_r1_s">Hash-based STARK validity proofs with zero trusted setup—built for the post-quantum era.</dd>
+            </div>
+            <div class="compare-row">
+              <dt data-i18n="cmp_r2_k">Account Model</dt>
+              <dd data-i18n="cmp_r2_s">Every account is a smart contract, paving the path for Falcon-512 &amp; PQ signers.</dd>
+            </div>
+            <div class="compare-row">
+              <dt data-i18n="cmp_r3_k">Mint Security</dt>
+              <dd data-i18n="cmp_r3_s">Atomic Multicall: exact-amount STRK approve + mint in one click with sub-cent fees.</dd>
+            </div>
+            <div class="compare-row">
+              <dt data-i18n="cmp_r4_k">Contract Hygiene</dt>
+              <dd data-i18n="cmp_r4_s">Non-upgradeable OpenZeppelin Cairo 4.0.1; STRK routes straight to treasury, supply only decreases.</dd>
+            </div>
+          </dl>
+        </article>
+      </div>
+
+      <div class="how-wrap" id="how">
+        <h3 class="sub-heading" data-i18n="how_title">Three-Step Atomic Collapse</h3>
+        <ol class="steps">
+          <li>
+            <span class="step-ket">|1⟩</span>
+            <h4 data-i18n="how1_t">Connect Starknet Wallet</h4>
+            <p data-i18n="how1_d">Open with Ready X (formerly Argent) or Braavos. On mobile, launch inside your wallet's dApp browser.</p>
+          </li>
+          <li>
+            <span class="step-ket">|2⟩</span>
+            <h4 data-i18n="how2_t">Allocate Qubit Count</h4>
+            <p data-i18n="how2_d">Select 1–5 entities per wallet. Real-time supply, STRK price, and wallet limit are read directly on-chain.</p>
+          </li>
+          <li>
+            <span class="step-ket">|3⟩</span>
+            <h4 data-i18n="how3_t">Single-TX Collapse</h4>
+            <p data-i18n="how3_d">Approve the exact STRK amount and mint in one Starknet multicall. Zero idle treasury lock, zero infinite allowance.</p>
+          </li>
+        </ol>
       </div>
     </section>
 
-    <section class="section" id="how">
-      <h2 data-i18n="how_title">How to observe</h2>
-      <ol class="steps">
+    <section class="section" id="specimens">
+      <div class="section-head">
+        <p class="section-kicker" data-i18n="sp_kicker">02 // SPECIMEN ARCHIVE</p>
+        <h2 data-i18n="sp_title">Observed Eigenstates</h2>
+        <p class="section-sub" data-i18n="sp_sub">Preview the sculptural aesthetic and 7-trait architecture across five reference states. Actual minted tokens remain masked in superposition until the fair Starknet block-hash reveal.</p>
+      </div>
+
+      <div class="specimen-stage">
+        <div class="specimen-grid" id="specimenList" role="tablist" aria-label="Reference Specimens">
+          <button type="button" class="specimen-card is-active" data-spec="unobserved" role="tab" aria-selected="true">
+            <span class="specimen-thumb"><img src="assets/specimens/unobserved.png" alt="Unobserved superposition specimen" width="800" height="800"></span>
+            <div class="specimen-meta">
+              <span class="mono">|0⟩ + |1⟩</span>
+              <strong data-i18n="sp_0_name">Unobserved</strong>
+            </div>
+          </button>
+          <button type="button" class="specimen-card" data-spec="ground" role="tab" aria-selected="false">
+            <span class="specimen-thumb"><img src="assets/specimens/specimen-ground.png" alt="Ground state specimen" width="800" height="800"></span>
+            <div class="specimen-meta">
+              <span class="mono">|000000101⟩</span>
+              <strong data-i18n="sp_1_name">|0⟩ Ground</strong>
+            </div>
+          </button>
+          <button type="button" class="specimen-card" data-spec="superposition" role="tab" aria-selected="false">
+            <span class="specimen-thumb"><img src="assets/specimens/specimen-superposition.png" alt="Superposition state specimen" width="800" height="800"></span>
+            <div class="specimen-meta">
+              <span class="mono">|010011101⟩</span>
+              <strong data-i18n="sp_2_name">|+⟩ Superposition</strong>
+            </div>
+          </button>
+          <button type="button" class="specimen-card" data-spec="bell" role="tab" aria-selected="false">
+            <span class="specimen-thumb"><img src="assets/specimens/specimen-bell.png" alt="Bell State specimen" width="800" height="800"></span>
+            <div class="specimen-meta">
+              <span class="mono">|101010101⟩</span>
+              <strong data-i18n="sp_3_name">Φ⁺ Bell State</strong>
+            </div>
+          </button>
+          <button type="button" class="specimen-card" data-spec="qday" role="tab" aria-selected="false">
+            <span class="specimen-thumb"><img src="assets/specimens/specimen-qday.png" alt="Q-Day legendary specimen" width="800" height="800"></span>
+            <div class="specimen-meta">
+              <span class="mono">|111111111⟩</span>
+              <strong data-i18n="sp_4_name">Q-Day (1%)</strong>
+            </div>
+          </button>
+        </div>
+
+        <div class="specimen-inspector" id="specimenInspector" role="tabpanel">
+          <div class="inspector-art">
+            <img id="specImg" src="assets/specimens/unobserved.png" alt="Selected quantum specimen" width="800" height="800">
+          </div>
+          <div class="inspector-body">
+            <div class="inspector-top">
+              <span class="spec-badge" id="specRarity">PRE-REVEAL</span>
+              <span class="mono spec-ket" id="specKet">|0⟩ + |1⟩</span>
+            </div>
+            <h3 id="specTitle">Unobserved Container</h3>
+            <p class="muted" id="specDesc">Before the Starknet block-hash reveal, every token resolves to the identical uncollapsed IPFS artifact so no one can snipe rarities.</p>
+            <dl class="spec-traits" id="specTraits"></dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="register">
+      <div class="section-head">
+        <p class="section-kicker" data-i18n="reg_kicker">03 // 9-QUBIT HILBERT SPACE</p>
+        <h2 data-i18n="reg_title">Why Exactly 512? (2⁹ Basis States)</h2>
+        <p class="section-sub" data-i18n="reg_sub">512 is not an arbitrary cap—it is 2⁹, the complete computational basis of a 9-qubit quantum register. Every Observer holds a unique 9-bit eigenstate from |000000000⟩ to |111111111⟩.</p>
+      </div>
+
+      <div class="register-console">
+        <div class="register-top">
+          <div class="qubit-grid" id="qubitRow" role="group" aria-label="9-Qubit Register Switches"></div>
+          <div class="register-actions">
+            <button type="button" class="btn btn-ghost" id="btnSuperpose" data-i18n="reg_super">Superpose (H⊗⁹)</button>
+            <button type="button" class="btn btn-gold-outline" id="btnCollapse" data-i18n="reg_collapse">Observe / Collapse</button>
+          </div>
+        </div>
+
+        <canvas id="waveCanvas" width="960" height="110" aria-hidden="true"></canvas>
+
+        <div class="register-readouts">
+          <div class="readout">
+            <span class="readout-k" data-i18n="reg_k_ket">Basis Eigenstate</span>
+            <strong class="mono readout-v" id="regKet">|010011101⟩</strong>
+          </div>
+          <div class="readout">
+            <span class="readout-k" data-i18n="reg_k_id">Token Index</span>
+            <strong class="mono readout-v" id="regToken">#158 / 512</strong>
+          </div>
+          <div class="readout">
+            <span class="readout-k" data-i18n="reg_k_ham">Excited Qubits</span>
+            <strong class="mono readout-v" id="regHamming">5 / 9</strong>
+          </div>
+          <div class="readout">
+            <span class="readout-k" data-i18n="reg_k_pat">Classification</span>
+            <strong class="readout-v" id="regPattern">Standard Eigenstate</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="states">
+      <div class="section-head">
+        <p class="section-kicker" data-i18n="st_kicker">04 // DETERMINISTIC TRAIT MATRIX</p>
+        <h2 data-i18n="states_title">Quantum States &amp; Trait Rarity</h2>
+        <p class="section-sub" data-i18n="states_sub">All 512 combinations generated by collection.json are strictly unique. Explore exact calibrated supply counts across the 7 Quantum States and 6 physical trait layers.</p>
+      </div>
+
+      <div class="states-layout">
+        <div class="states-panel">
+          <h3 class="panel-label" data-i18n="st_dist_title">Quantum State Distribution (512 Total)</h3>
+          <div class="states">
+            <div class="state">
+              <span class="ket">|0⟩</span>
+              <span class="state-name" data-i18n="st_s0">Ground</span>
+              <div class="bar-track"><div class="bar-fill w-30"></div></div>
+              <b>154 · 30.1%</b>
+            </div>
+            <div class="state">
+              <span class="ket">|1⟩</span>
+              <span class="state-name" data-i18n="st_s1">Excited</span>
+              <div class="bar-track"><div class="bar-fill w-25"></div></div>
+              <b>128 · 25.0%</b>
+            </div>
+            <div class="state">
+              <span class="ket">|+⟩</span>
+              <span class="state-name" data-i18n="st_s2">Superposition</span>
+              <div class="bar-track"><div class="bar-fill w-18"></div></div>
+              <b>92 · 18.0%</b>
+            </div>
+            <div class="state">
+              <span class="ket">|−⟩</span>
+              <span class="state-name" data-i18n="st_s3">Phase Flip</span>
+              <div class="bar-track"><div class="bar-fill w-12"></div></div>
+              <b>61 · 11.9%</b>
+            </div>
+            <div class="state rare">
+              <span class="ket">|ψ⟩</span>
+              <span class="state-name" data-i18n="st_s4">Entangled</span>
+              <div class="bar-track"><div class="bar-fill cryo w-9"></div></div>
+              <b>46 · 9.0%</b>
+            </div>
+            <div class="state epic">
+              <span class="ket">Φ⁺</span>
+              <span class="state-name" data-i18n="st_s5">Bell State (13 Pairs)</span>
+              <div class="bar-track"><div class="bar-fill stark w-5"></div></div>
+              <b>26 · 5.1%</b>
+            </div>
+            <div class="state legendary">
+              <span class="ket">Q</span>
+              <span class="state-name" data-i18n="st_s6">Q-Day</span>
+              <div class="bar-track"><div class="bar-fill gold w-1"></div></div>
+              <b>5 · 1.0%</b>
+            </div>
+          </div>
+        </div>
+
+        <div class="traits-panel">
+          <div class="traits-head">
+            <h3 class="panel-label" data-i18n="st_tr_title">Physical Trait Layers</h3>
+            <div class="trait-tabs" id="traitTabs" role="tablist" aria-label="Trait Layers">
+              <button type="button" class="trait-tab is-active" data-trait="Form" role="tab" aria-selected="true" data-i18n="tr_form">Form</button>
+              <button type="button" class="trait-tab" data-trait="Aura" role="tab" aria-selected="false" data-i18n="tr_aura">Aura</button>
+              <button type="button" class="trait-tab" data-trait="Eyes" role="tab" aria-selected="false" data-i18n="tr_eyes">Eyes</button>
+              <button type="button" class="trait-tab" data-trait="Headpiece" role="tab" aria-selected="false" data-i18n="tr_headpiece">Headpiece</button>
+              <button type="button" class="trait-tab" data-trait="Artifact" role="tab" aria-selected="false" data-i18n="tr_artifact">Artifact</button>
+              <button type="button" class="trait-tab" data-trait="Background" role="tab" aria-selected="false" data-i18n="tr_background">Background</button>
+            </div>
+          </div>
+          <div class="trait-list" id="traitList" role="tabpanel"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="protocol">
+      <div class="section-head" id="lore">
+        <p class="section-kicker" data-i18n="pr_kicker">05 // Q-DAY LORE &amp; VERIFIABLE REVEAL</p>
+        <h2 data-i18n="lore_title">The Q-Day Protocol</h2>
+      </div>
+
+      <div class="lore-block">
+        <p data-i18n="lore_1">In the year Q-Day arrived, every chain secured by elliptic curves woke up vulnerable. One network did not flinch: its proofs were made of hashes, and hashes do not fear qubits.</p>
+        <p data-i18n="lore_2">From the noise of that event, 512 entities emerged across a 9-qubit register. Until observation, each one exists in every possible state at once. Once observed on Starknet, its wave function collapses forever.</p>
+        <p class="lore-cta" data-i18n="lore_3">Holders are called Observers. 13 mirrored Bell State pairs unlock Season 2 Entangled priority; 5 Q-Day artifacts mark the sovereign tier.</p>
+      </div>
+
+      <ol class="lifecycle">
         <li>
-          <span class="step-ket">|1⟩</span>
-          <h3 data-i18n="how1_t">Connect</h3>
-          <p data-i18n="how1_d">Open the site with Ready (formerly Argent) or Braavos and connect.</p>
+          <span class="mono lc-num">01</span>
+          <h3 data-i18n="lc1_t">SHA-256 Provenance</h3>
+          <p data-i18n="lc1_d">Before mint opens, the deterministic SHA-256 fingerprint of all 512 artworks is published so artwork can never be swapped.</p>
         </li>
         <li>
-          <span class="step-ket">|2⟩</span>
-          <h3 data-i18n="how2_t">Choose</h3>
-          <p data-i18n="how2_d">Pick how many entities you want to observe.</p>
+          <span class="mono lc-num">02</span>
+          <h3 data-i18n="lc2_t">72h Observation Window</h3>
+          <p data-i18n="lc2_d">After 72 hours, any unminted supply can permanently collapse via reduce_max_supply()—the collection never inflates.</p>
         </li>
         <li>
-          <span class="step-ket">|3⟩</span>
-          <h3 data-i18n="how3_t">Collapse</h3>
-          <p data-i18n="how3_d">Confirm once in your wallet. Your entity appears in seconds.</p>
+          <span class="mono lc-num">03</span>
+          <h3 data-i18n="lc3_t">Starknet Block-Hash Shuffle</h3>
+          <p data-i18n="lc3_d">Token-to-image mapping is seeded by a pre-announced future Starknet block hash and audited via public reveal_map.csv.</p>
+        </li>
+        <li>
+          <span class="mono lc-num">04</span>
+          <h3 data-i18n="lc4_t">Irreversible Freeze</h3>
+          <p data-i18n="lc4_d">Once live on Element, Pyramid, and Flex, freeze_metadata() locks URIs permanently and emits EIP-4906 refresh events.</p>
         </li>
       </ol>
     </section>
 
-    <section class="section lore" id="lore">
-      <h2 data-i18n="lore_title">The lore</h2>
-      <p data-i18n="lore_1">In the year Q-Day arrived, every chain secured by elliptic curves woke up vulnerable. One network did not flinch: its proofs were made of hashes, and hashes do not fear qubits.</p>
-      <p data-i18n="lore_2">From the noise of that event, 512 entities emerged. Each one exists in every possible state at once. The moment someone observes it, its wave function collapses and its true form is revealed — forever.</p>
-      <p class="lore-cta" data-i18n="lore_3">Holders are called Observers. Every observation is permanent.</p>
-    </section>
-
-    <section class="section" id="states">
-      <h2 data-i18n="states_title">Quantum states</h2>
-      <p class="muted" data-i18n="states_sub">All entities stay hidden in superposition until the collection is fully observed. Then the reveal happens for everyone at once, shuffled fairly with a pre-announced block hash.</p>
-      <div class="states">
-        <div class="state"><span class="ket">|0⟩</span><span>Ground</span><b>30%</b></div>
-        <div class="state"><span class="ket">|1⟩</span><span>Excited</span><b>25%</b></div>
-        <div class="state"><span class="ket">|+⟩</span><span>Superposition</span><b>18%</b></div>
-        <div class="state"><span class="ket">|−⟩</span><span>Phase Flip</span><b>12%</b></div>
-        <div class="state rare"><span class="ket">|ψ⟩</span><span>Entangled</span><b>9%</b></div>
-        <div class="state epic"><span class="ket">Φ⁺</span><span>Bell State</span><b>5%</b></div>
-        <div class="state legendary"><span class="ket">Q</span><span>Q-Day</span><b>1%</b></div>
-      </div>
-    </section>
-
     <section class="section" id="faq">
-      <h2 data-i18n="faq_title">FAQ</h2>
-      <details>
-        <summary data-i18n="faq1_q">Which wallet do I need?</summary>
-        <p data-i18n="faq1_a">Any Starknet wallet: Ready (formerly Argent X) or Braavos. On mobile, open this site inside the wallet app's browser.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq2_q">What do I pay?</summary>
-        <p data-i18n="faq2_a">The mint price in STRK plus a tiny Starknet network fee. The site only asks your wallet to approve the exact amount for the NFTs you mint.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq3_q">When is the reveal?</summary>
-        <p data-i18n="faq3_a">When the collection is fully observed (sold out). The shuffle seed is a Starknet block hash announced in advance, so nobody — including the team — can pick the rare ones.</p>
-      </details>
-      <details>
-        <summary data-i18n="faq4_q">Is the contract safe?</summary>
-        <p data-i18n="faq4_a">It is built on audited OpenZeppelin Cairo components, it is not upgradeable, payments go straight to the treasury, the supply can never increase and the metadata can be frozen forever.</p>
-      </details>
+      <div class="section-head">
+        <p class="section-kicker" data-i18n="faq_kicker">06 // TECHNICAL SPECIFICATION</p>
+        <h2 data-i18n="faq_title">Frequently Asked Questions</h2>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary data-i18n="faq1_q">Which Starknet wallet do I need?</summary>
+          <p data-i18n="faq1_a">Any wallet implementing the Starknet Wallet API: Ready X (formerly Argent X) or Braavos. On mobile, open this site inside the wallet app's built-in dApp browser.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq2_q">How does STRK payment and approval work?</summary>
+          <p data-i18n="faq2_a">You pay the mint price in STRK plus a fraction of a cent in Starknet network fees. The site batches approve(exact_amount) and mint(qty) into one atomic multicall—no infinite allowances are ever requested.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq3_q">Why launch a Quantum collection on Starknet?</summary>
+          <p data-i18n="faq3_a">Starknet runs on hash-based STARK validity proofs (without elliptic-curve trusted setups), supports native Account Abstraction for post-quantum signers like Falcon-512, and is advancing toward a post-quantum L1 architecture.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq4_q">How do the 72h Observation Window and reveal work?</summary>
+          <p data-i18n="faq4_a">Minting runs for 72 hours (or until all 512 entities sell out). Any unobserved supply collapses permanently via reduce_max_supply(), and artwork reveals simultaneously using a pre-announced Starknet block hash as the shuffle seed.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq5_q">Is the Cairo smart contract audited and safe?</summary>
+          <p data-i18n="faq5_a">The contract builds on OpenZeppelin Contracts for Cairo v4.0.1 (ERC-721, Two-Step Ownable, ERC-2981). It is non-upgradeable, routes STRK directly to treasury (zero pooled ETH/STRK), prevents supply inflation, and allows metadata to be frozen forever.</p>
+        </details>
+      </div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="contract-line">
-      <span data-i18n="contract">Contract</span>
-      <a id="contractLink" class="mono" href="#" target="_blank" rel="noopener noreferrer">—</a>
+    <div class="footer-inner">
+      <div class="contract-line">
+        <span data-i18n="contract">Contract</span>
+        <a id="contractLink" class="mono" href="#" target="_blank" rel="noopener noreferrer">—</a>
+      </div>
+      <div class="footer-links">
+        <a id="marketLink" href="#" target="_blank" rel="noopener noreferrer" hidden data-i18n="market">Marketplace</a>
+        <a id="twitterLink" href="#" target="_blank" rel="noopener noreferrer" hidden>X / Twitter</a>
+        <a id="discordLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Discord</a>
+      </div>
+      <p class="footer-ecosys muted small" data-i18n="ecosys">Starknet Ecosystem: Ready X · Braavos · Voyager · Element · Pyramid · Flex</p>
+      <p class="muted small" data-i18n="disclaimer">Digital collectible. Not financial advice. Always verify the contract address on Voyager.</p>
     </div>
-    <div class="footer-links">
-      <a id="marketLink" href="#" target="_blank" rel="noopener noreferrer" hidden data-i18n="market">Marketplace</a>
-      <a id="twitterLink" href="#" target="_blank" rel="noopener noreferrer" hidden>X / Twitter</a>
-      <a id="discordLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Discord</a>
-    </div>
-    <p class="muted small" data-i18n="disclaimer">Digital collectible. Not financial advice. Always verify the contract address.</p>
   </footer>
 
   <dialog id="walletDialog" class="dialog">
     <form method="dialog" class="dialog-inner">
-      <h3 data-i18n="choose_wallet">Choose a wallet</h3>
+      <h3 data-i18n="choose_wallet">Choose a Starknet wallet</h3>
       <div id="walletList" class="wallet-list"></div>
       <div id="noWallet" class="no-wallet" hidden>
         <p data-i18n="no_wallet">No Starknet wallet found in this browser.</p>

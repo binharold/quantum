@@ -1,4 +1,4 @@
-// QuantumNFT testleri — çalıştırmak için:  snforge test
+// QuantumNFT test suite — run with:  snforge test
 use openzeppelin_interfaces::access::ownable::{
     IOwnableTwoStepDispatcher, IOwnableTwoStepDispatcherTrait,
 };
@@ -16,7 +16,7 @@ use snforge_std::{
 };
 use starknet::ContractAddress;
 
-// 44 STRK (18 ondalık)
+// 44 STRK (18 decimals)
 const PRICE: u256 = 44_000_000_000_000_000_000;
 const BIG_BALANCE: u256 = 1_000_000_000_000_000_000_000_000; // 1M STRK
 const SUPPLY: u256 = 10;
@@ -58,7 +58,7 @@ fn deploy_strk() -> IERC20Dispatcher {
     BIG_BALANCE.serialize(ref calldata);
     let (address, _) = class.deploy(@calldata).unwrap();
     let strk = IERC20Dispatcher { contract_address: address };
-    // Bob'a da biraz STRK ver.
+    // Fund Bob with some STRK as well.
     start_cheat_caller_address(address, ALICE());
     strk.transfer(BOB(), 1_000_000_000_000_000_000_000);
     stop_cheat_caller_address(address);
@@ -125,7 +125,7 @@ fn metadata(env: Env) -> IERC721MetadataDispatcher {
 }
 
 // ---------------------------------------------------------------------------
-// Kurulum
+// Setup
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -199,11 +199,11 @@ fn test_mint_pays_treasury_and_mints() {
     assert_eq!(erc721(env).owner_of(3), ALICE());
     assert_eq!(env.nft.total_supply(), 3);
     assert_eq!(env.nft.minted_by(ALICE()), 3);
-    // Para doğrudan sahibe (treasury) gitti, kontratta 0 kaldı.
+    // Payment routed directly to treasury (owner); 0 remains in the contract.
     assert_eq!(env.strk.balance_of(OWNER()), PRICE * 3);
     assert_eq!(env.strk.balance_of(env.nft.contract_address), 0);
     assert_eq!(env.strk.balance_of(ALICE()), alice_before - PRICE * 3);
-    // Fazladan izin kalmadı.
+    // No excess allowance remains.
     assert_eq!(env.strk.allowance(ALICE(), env.nft.contract_address), 0);
 }
 
@@ -232,8 +232,8 @@ fn test_mint_without_approval_fails() {
 fn test_mint_with_too_small_approval_fails() {
     let env = setup();
     open_sale(env);
-    approve(env, ALICE(), PRICE); // 1 adetlik izin
-    mint_as(env, ALICE(), 2); // 2 adet denemesi
+    approve(env, ALICE(), PRICE); // allowance for 1 token
+    mint_as(env, ALICE(), 2); // attempting to mint 2
 }
 
 #[test]
@@ -257,7 +257,7 @@ fn test_wallet_limit() {
 #[test]
 #[should_panic(expected: 'Too many in one tx')]
 fn test_tx_limit() {
-    let env = setup_with(100, PRICE, 0); // cüzdan limiti yok
+    let env = setup_with(100, PRICE, 0); // no per-wallet limit
     open_sale(env);
     approve(env, ALICE(), PRICE * 21);
     mint_as(env, ALICE(), 21);
@@ -276,7 +276,7 @@ fn test_cannot_exceed_max_supply() {
 fn test_free_mint_when_price_is_zero() {
     let env = setup_with(SUPPLY, 0, LIMIT);
     open_sale(env);
-    mint_as(env, ALICE(), 2); // approve gerekmez
+    mint_as(env, ALICE(), 2); // no approve required
     assert_eq!(erc721(env).balance_of(ALICE()), 2);
     assert_eq!(env.strk.balance_of(OWNER()), 0);
 }
@@ -298,7 +298,7 @@ fn test_price_change_applies_to_next_mint() {
 #[test]
 #[should_panic(expected: 'ERC20: insufficient allowance')]
 fn test_price_increase_cannot_overcharge_buyer() {
-    // Alıcı eski fiyata göre izin verdiyse, fiyat artışı ondan fazla para çekemez.
+    // If buyer approved at the old price, a price increase cannot overcharge them.
     let env = setup();
     open_sale(env);
     approve(env, ALICE(), PRICE);
@@ -323,7 +323,7 @@ fn test_set_treasury_redirects_payments() {
 }
 
 // ---------------------------------------------------------------------------
-// Sahip fonksiyonları
+// Owner functions
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -334,7 +334,7 @@ fn test_owner_mint_works_while_sale_closed() {
     stop_cheat_caller_address(env.nft.contract_address);
     assert_eq!(erc721(env).balance_of(BOB()), 4);
     assert_eq!(env.nft.total_supply(), 4);
-    // Sahip mint'i alıcının cüzdan limitine sayılmaz.
+    // Owner mint does not count against the recipient's wallet limit.
     assert_eq!(env.nft.minted_by(BOB()), 0);
 }
 
@@ -466,7 +466,7 @@ fn test_max_supply_cannot_go_below_minted() {
 }
 
 // ---------------------------------------------------------------------------
-// Metadata: gizli -> açılış -> dondurma
+// Metadata: hidden -> reveal -> freeze
 // ---------------------------------------------------------------------------
 
 #[test]

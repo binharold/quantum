@@ -1,6 +1,6 @@
-/* SUPERPOSED yönetim paneli — bağımlılık yok.
- * Bu sayfa hiçbir yetki taşımaz: her fonksiyonu kontrat kendisi "sadece sahip" diye kontrol eder.
- * Burada yapılan kontroller sadece yanlış girişi işlem göndermeden yakalamak içindir.
+/* SUPERPOSED admin panel — zero dependencies.
+ * This page carries no built-in privileges: the contract enforces "owner only" on every call.
+ * Client-side validations simply catch invalid inputs before submitting a transaction.
  */
 (() => {
   "use strict";
@@ -14,8 +14,8 @@
     is_metadata_frozen: "0x2076ff987b3e56069709d89a9d020d4325b25078c68894e45e19e374dc3bb4e",
     royalty_info: "0x345dd6e5cb47eaa078f32efd06c3f2987cf8f2a8bbe65ca28ecb93f30c247ae",
   };
-  const MAX_OWNER_BATCH = 100; // kontrattaki MAX_OWNER_BATCH ile aynı
-  const MAX_ROYALTY_BPS = 1000n; // panel sınırı: %10 (kontrat %100'e kadar izin verir)
+  const MAX_OWNER_BATCH = 100; // matches MAX_OWNER_BATCH in the contract
+  const MAX_ROYALTY_BPS = 1000n; // UI cap: 10% (contract allows up to 100%)
   const MASK128 = (1n << 128n) - 1n;
   const U32_MAX = 4294967295;
 
@@ -29,7 +29,7 @@
   const state = { wallet: null, account: "", owner: "", info: null, frozen: false, busy: false };
 
   // ------------------------------------------------------------------
-  // Yardımcılar
+  // Helpers
   // ------------------------------------------------------------------
   function isAddress(a) {
     return typeof a === "string" && /^0x[0-9a-fA-F]{1,64}$/.test(a.trim()) && BigInt(a.trim()) !== 0n &&
@@ -47,9 +47,9 @@
 
   function parseUnits(str, dec) {
     const s = String(str).trim();
-    if (!/^\d+(\.\d+)?$/.test(s)) fail("Geçersiz sayı: " + s);
+    if (!/^\d+(\.\d+)?$/.test(s)) fail("Invalid number: " + s);
     const [i, f = ""] = s.split(".");
-    if (f.length > dec) fail(`En fazla ${dec} ondalık basamak girilebilir.`);
+    if (f.length > dec) fail(`At most ${dec} decimal places allowed.`);
     return BigInt(i) * 10n ** BigInt(dec) + BigInt((f + "0".repeat(dec)).slice(0, dec));
   }
   function formatUnits(v, dec) {
@@ -59,21 +59,21 @@
   }
   function parseInt32(str, min, max, label) {
     const s = String(str).trim();
-    if (!/^\d+$/.test(s)) fail(`${label}: tam sayı gir.`);
+    if (!/^\d+$/.test(s)) fail(`${label}: enter an integer.`);
     const n = Number(s);
-    if (!Number.isSafeInteger(n) || n < min || n > max) fail(`${label}: ${min} ile ${max} arasında olmalı.`);
+    if (!Number.isSafeInteger(n) || n < min || n > max) fail(`${label}: must be between ${min} and ${max}.`);
     return n;
   }
   function parseAddress(str, label) {
     const s = String(str).trim();
-    if (!isAddress(s)) fail(`${label}: geçerli bir Starknet adresi değil (0x ile başlamalı).`);
+    if (!isAddress(s)) fail(`${label}: invalid Starknet address (must start with 0x).`);
     return toHex(BigInt(s));
   }
 
-  /** Cairo ByteArray serileştirmesi: [tam_kelime_sayısı, ...31 baytlık kelimeler, kalan_kelime, kalan_uzunluk]
-   *  Sadece ASCII kabul edilir (starknet.js byteArrayFromString ile birebir aynı çıktı). */
+  /** Cairo ByteArray serialization: [full_word_count, ...31-byte words, pending_word, pending_word_len]
+   *  ASCII only (exact match with starknet.js byteArrayFromString). */
   function encodeByteArray(str) {
-    if (!/^[\x20-\x7e]*$/.test(str)) fail("Link sadece İngilizce karakter içerebilir (boşluk, Türkçe harf, emoji yok).");
+    if (!/^[\x20-\x7e]*$/.test(str)) fail("URI must contain ASCII characters only (no spaces, accents, or emojis).");
     const hexOf = (chunk) => {
       let h = "";
       for (let k = 0; k < chunk.length; k++) h += chunk.charCodeAt(k).toString(16).padStart(2, "0");
@@ -89,11 +89,11 @@
 
   function parseUri(str, { mustEndWithSlash }) {
     const s = String(str).trim();
-    if (!s) fail("Link boş olamaz.");
-    if (!/^(ipfs:\/\/|https:\/\/|ar:\/\/)/.test(s)) fail("Link ipfs:// (önerilen), ar:// veya https:// ile başlamalı.");
-    if (s.length > 300) fail("Link çok uzun.");
-    if (mustEndWithSlash && !s.endsWith("/")) fail("Metadata klasör linkinin sonu / ile bitmeli (ör. ipfs://CID/).");
-    if (!mustEndWithSlash && s.endsWith("/")) fail("Gizli link tek bir JSON dosyasını göstermeli, / ile bitmemeli.");
+    if (!s) fail("URI cannot be empty.");
+    if (!/^(ipfs:\/\/|https:\/\/|ar:\/\/)/.test(s)) fail("URI must start with ipfs:// (recommended), ar://, or https://.");
+    if (s.length > 300) fail("URI is too long.");
+    if (mustEndWithSlash && !s.endsWith("/")) fail("Metadata folder URI must end with / (e.g. ipfs://CID/).");
+    if (!mustEndWithSlash && s.endsWith("/")) fail("Hidden URI must point to a single JSON file and must not end with /.");
     return s;
   }
 
@@ -138,7 +138,7 @@
 
   async function load() {
     if (!contract) {
-      $("vContract").textContent = "config.js içinde contractAddress boş veya geçersiz";
+      $("vContract").textContent = "contractAddress in config.js is empty or invalid";
       return;
     }
     try {
@@ -160,24 +160,24 @@
       $("vOwner").textContent = state.owner;
       $("vSupply").textContent = `${inf.minted} / ${inf.supply}`;
       $("vPrice").textContent = `${formatUnits(inf.price, decimals)} ${symbol}` +
-        (isAddress(C.paymentToken) && !sameAddr(inf.token, C.paymentToken) ? "  ⚠ ödeme token'ı config.js ile aynı değil!" : "");
-      $("vLimit").textContent = inf.maxPerWallet > 0 ? String(inf.maxPerWallet) : "sınırsız";
-      $("vSale").textContent = inf.saleActive ? "AÇIK" : "kapalı";
+        (isAddress(C.paymentToken) && !sameAddr(inf.token, C.paymentToken) ? "  ⚠ payment token differs from config.js!" : "");
+      $("vLimit").textContent = inf.maxPerWallet > 0 ? String(inf.maxPerWallet) : "unlimited";
+      $("vSale").textContent = inf.saleActive ? "OPEN" : "closed";
       $("vTreasury").textContent = toHex(tr[0]);
-      $("vRevealed").textContent = inf.revealed ? "yapıldı" : "henüz değil";
-      $("vFrozen").textContent = state.frozen ? "KİLİTLİ (kalıcı)" : "açık";
-      // royalty_info(1, 10000) → miktar doğrudan baz puan (bps) olur
+      $("vRevealed").textContent = inf.revealed ? "revealed" : "not yet";
+      $("vFrozen").textContent = state.frozen ? "FROZEN (permanent)" : "unlocked";
+      // royalty_info(1, 10000) -> amount directly equals basis points (bps)
       const bps = u256(ro[1], ro[2]);
-      $("vRoyalty").textContent = `%${Number(bps) / 100} → ${short(toHex(ro[0]))}`;
+      $("vRoyalty").textContent = `${Number(bps) / 100}% → ${short(toHex(ro[0]))}`;
     } catch (e) {
       console.warn(e);
-      setStatus("Kontrat okunamadı. Ağ (config.js → network) ve kontrat adresi doğru mu?", "err");
+      setStatus("Could not read contract. Are network (config.js -> network) and contractAddress correct?", "err");
     }
     renderAccount();
   }
 
   // ------------------------------------------------------------------
-  // Cüzdan
+  // Wallet
   // ------------------------------------------------------------------
   function scanWallets() {
     const found = new Map();
@@ -195,7 +195,7 @@
     const list = $("walletList");
     list.replaceChildren();
     const wallets = scanWallets();
-    if (!wallets.length) { setStatus("Bu tarayıcıda Starknet cüzdanı bulunamadı (Ready / Braavos kur).", "err"); return; }
+    if (!wallets.length) { setStatus("No Starknet wallet found in this browser (install Ready X / Braavos).", "err"); return; }
     if (wallets.length === 1) { connect(wallets[0]); return; }
     for (const w of wallets) {
       const b = document.createElement("button");
@@ -223,13 +223,13 @@
       setStatus("");
       renderAccount();
     } catch (_) {
-      setStatus("Bağlantı reddedildi.", "err");
+      setStatus("Connection rejected.", "err");
     }
   }
 
   function renderAccount() {
     $("vAccount").textContent = state.account || "—";
-    $("connectBtn").textContent = state.account ? "● " + short(state.account) : "Cüzdan bağla";
+    $("connectBtn").textContent = state.account ? "● " + short(state.account) : "Connect wallet";
     $("ownerWarn").hidden = !(state.account && state.owner && !sameAddr(state.account, state.owner));
     document.querySelectorAll("[data-act]").forEach((b) => { b.disabled = state.busy; });
   }
@@ -247,41 +247,41 @@
   }
 
   // ------------------------------------------------------------------
-  // İşlemler
+  // Actions
   // ------------------------------------------------------------------
   const inv = (entry_point, calldata = []) => ({ contract_address: contract, entry_point, calldata });
 
-  /** Her buton bir {calls, confirm?} döndürür. Hatalı girişte InputError fırlatır. */
+  /** Each button returns {calls, confirm?}. Throws InputError on invalid form input. */
   const ACTIONS = {
-    saleOn: () => ({ calls: [inv("set_sale_active", ["0x1"])], confirm: "Satış AÇILSIN mı? Herkes mint edebilir hale gelir." }),
+    saleOn: () => ({ calls: [inv("set_sale_active", ["0x1"])], confirm: "OPEN public sale? Anyone will be able to mint." }),
     saleOff: () => ({ calls: [inv("set_sale_active", ["0x0"])] }),
     price: () => {
       const v = parseUnits($("inPrice").value, decimals);
-      return { calls: [inv("set_mint_price", u256Calldata(v))], confirm: `Yeni fiyat: ${formatUnits(v, decimals)} ${symbol}${v === 0n ? " (ÜCRETSİZ mint!)" : ""}. Onaylıyor musun?` };
+      return { calls: [inv("set_mint_price", u256Calldata(v))], confirm: `New price: ${formatUnits(v, decimals)} ${symbol}${v === 0n ? " (FREE mint!)" : ""}. Confirm?` };
     },
     limit: () => {
-      const n = parseInt32($("inLimit").value, 0, U32_MAX, "Cüzdan limiti");
+      const n = parseInt32($("inLimit").value, 0, U32_MAX, "Wallet limit");
       return { calls: [inv("set_max_per_wallet", [toHex(n)])] };
     },
     ownerMint: () => {
-      const to = parseAddress($("inMintTo").value, "Alıcı adres");
-      const n = parseInt32($("inMintQty").value, 1, MAX_OWNER_BATCH, "Adet");
-      return { calls: [inv("owner_mint", [to, toHex(n)])], confirm: `${n} adet ücretsiz NFT → ${short(to)}. Onaylıyor musun?` };
+      const to = parseAddress($("inMintTo").value, "Recipient address");
+      const n = parseInt32($("inMintQty").value, 1, MAX_OWNER_BATCH, "Quantity");
+      return { calls: [inv("owner_mint", [to, toHex(n)])], confirm: `Mint ${n} free NFTs -> ${short(to)}. Confirm?` };
     },
     airdrop: () => {
       const lines = $("inAirdrop").value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
-      if (!lines.length) fail("Airdrop listesi boş.");
-      if (lines.length > MAX_OWNER_BATCH) fail(`Tek seferde en fazla ${MAX_OWNER_BATCH} adres (şu an ${lines.length}). Listeyi böl.`);
-      const addrs = lines.map((l, k) => parseAddress(l, `${k + 1}. satır`));
+      if (!lines.length) fail("Airdrop list is empty.");
+      if (lines.length > MAX_OWNER_BATCH) fail(`Maximum ${MAX_OWNER_BATCH} addresses per batch (currently ${lines.length}). Split the list.`);
+      const addrs = lines.map((l, k) => parseAddress(l, `Line ${k + 1}`));
       const uniq = new Set(addrs.map((a) => BigInt(a).toString()));
-      if (uniq.size !== addrs.length) fail("Listede aynı adres birden fazla kez var. Birine birden fazla vermek için 'Ücretsiz mint et' kullan.");
-      return { calls: [inv("airdrop", [toHex(addrs.length), ...addrs])], confirm: `${addrs.length} adrese birer NFT gönderilecek. Onaylıyor musun?` };
+      if (uniq.size !== addrs.length) fail("Duplicate address found in list. Use 'Free mint' to send multiple tokens to the same recipient.");
+      return { calls: [inv("airdrop", [toHex(addrs.length), ...addrs])], confirm: `Send 1 NFT to ${addrs.length} addresses. Confirm?` };
     },
     reveal: () => {
       const uri = parseUri($("inBase").value, { mustEndWithSlash: true });
       return {
         calls: [inv("reveal", encodeByteArray(uri))],
-        confirm: `AÇILIŞ: tüm NFT'ler şu klasörü gösterecek:\n${uri}\n\nKlasörde 1, 2, 3 … adlı (uzantısız) JSON dosyaları olduğundan emin misin? Önce tarayıcıda ${uri}1 açılıyor mu kontrol et.`,
+        confirm: `REVEAL: all NFTs will resolve to:\n${uri}\n\nAre you sure the folder contains extensionless JSON files named 1, 2, 3 ...? Test ${uri}1 in a browser first.`,
       };
     },
     hidden: () => {
@@ -290,33 +290,33 @@
     },
     freeze: () => ({
       calls: [inv("freeze_metadata")],
-      confirm: "DİKKAT: Metadata KALICI olarak kilitlenecek. Bu GERİ ALINAMAZ; linkler bir daha asla değiştirilemez. Devam?",
-      confirm2: "Son kez soruyorum: kilitlemeden önce birkaç NFT'nin pazar yerinde doğru göründüğünü kontrol ettin mi?",
+      confirm: "WARNING: Metadata will be PERMANENTLY frozen. This is IRREVERSIBLE; URIs can never be changed again. Continue?",
+      confirm2: "Final confirmation: have you verified several NFTs on a marketplace before freezing?",
     }),
     treasury: () => {
-      const a = parseAddress($("inTreasury").value, "Hazine adresi");
-      if (sameAddr(a, contract) || (state.info && sameAddr(a, state.info.token))) fail("Hazine NFT kontratı veya STRK kontratı olamaz (para kilitlenir). Kendi cüzdan adresini gir.");
-      return { calls: [inv("set_treasury", [a])], confirm: `Bundan sonraki TÜM ödemeler şu adrese gidecek:\n${a}\n\nBu adres SENİN cüzdanın mı? (Borsa yatırma adresi KULLANMA.)` };
+      const a = parseAddress($("inTreasury").value, "Treasury address");
+      if (sameAddr(a, contract) || (state.info && sameAddr(a, state.info.token))) fail("Treasury cannot be the NFT contract or STRK contract (funds would be locked). Enter your own wallet address.");
+      return { calls: [inv("set_treasury", [a])], confirm: `All future payments will route to:\n${a}\n\nIs this YOUR wallet? (Do NOT use an exchange deposit address.)` };
     },
     supply: () => {
-      const n = parseInt32($("inSupply").value, 1, Number.MAX_SAFE_INTEGER, "Yeni arz");
-      if (state.info && BigInt(n) >= state.info.supply) fail(`Arz sadece düşürülebilir (şu an ${state.info.supply}).`);
-      if (state.info && BigInt(n) < state.info.minted) fail(`Basılan miktardan (${state.info.minted}) az olamaz.`);
-      return { calls: [inv("reduce_max_supply", u256Calldata(BigInt(n)))], confirm: `Arz ${n} olacak. Bu GERİ ALINAMAZ (arz bir daha artırılamaz). Devam?` };
+      const n = parseInt32($("inSupply").value, 1, Number.MAX_SAFE_INTEGER, "New supply");
+      if (state.info && BigInt(n) >= state.info.supply) fail(`Supply can only be reduced (currently ${state.info.supply}).`);
+      if (state.info && BigInt(n) < state.info.minted) fail(`Cannot be lower than minted count (${state.info.minted}).`);
+      return { calls: [inv("reduce_max_supply", u256Calldata(BigInt(n)))], confirm: `Max supply will become ${n}. This is IRREVERSIBLE (supply can never increase). Continue?` };
     },
     royalty: () => {
-      const to = parseAddress($("inRoyaltyTo").value, "Royalty alıcı adresi");
+      const to = parseAddress($("inRoyaltyTo").value, "Royalty recipient address");
       const s = String($("inRoyalty").value).trim();
-      if (!/^\d+(\.\d{1,2})?$/.test(s)) fail("Royalty yüzdesi: ör. 5 veya 2.5");
-      const bps = parseUnits(s, 2); // %5 → 500 baz puan
-      if (bps > MAX_ROYALTY_BPS) fail("Royalty en fazla %10 olabilir.");
-      return { calls: [inv("set_default_royalty", [to, toHex(bps)])], confirm: `Royalty: %${s} → ${short(to)}. Onaylıyor musun?` };
+      if (!/^\d+(\.\d{1,2})?$/.test(s)) fail("Royalty percentage: e.g. 5 or 2.5");
+      const bps = parseUnits(s, 2); // 5% -> 500 bps
+      if (bps > MAX_ROYALTY_BPS) fail("Royalty cannot exceed 10%.");
+      return { calls: [inv("set_default_royalty", [to, toHex(bps)])], confirm: `Royalty: ${s}% -> ${short(to)}. Confirm?` };
     },
   };
 
   async function run(name) {
     if (state.busy) return;
-    if (!contract) return setStatus("config.js içinde contractAddress ayarlı değil.", "err");
+    if (!contract) return setStatus("contractAddress is not configured in config.js.", "err");
     if (!state.wallet) return showWallets();
     let spec;
     try {
@@ -326,29 +326,29 @@
       throw e;
     }
     if (state.owner && !sameAddr(state.account, state.owner)) {
-      return setStatus("Bağlı cüzdan kontratın sahibi değil. Sahip cüzdanla bağlan.", "err");
+      return setStatus("Connected wallet is not the contract owner. Connect with the owner wallet.", "err");
     }
     if (state.frozen && (name === "reveal" || name === "hidden" || name === "freeze")) {
-      return setStatus("Metadata kalıcı olarak kilitli; bu işlem artık yapılamaz.", "err");
+      return setStatus("Metadata is permanently frozen; this action is no longer available.", "err");
     }
     if (spec.confirm && !window.confirm(spec.confirm)) return;
     if (spec.confirm2 && !window.confirm(spec.confirm2)) return;
-    if (!(await ensureChain())) return setStatus(`Cüzdanında ${network === "sepolia" ? "Starknet Sepolia" : "Starknet Mainnet"} ağını seç.`, "err");
+    if (!(await ensureChain())) return setStatus(`Select ${network === "sepolia" ? "Starknet Sepolia" : "Starknet Mainnet"} in your wallet.`, "err");
 
     state.busy = true;
     renderAccount();
-    setStatus("Cüzdanda onayla…");
+    setStatus("Confirm in wallet…");
     try {
       const res = await state.wallet.request({ type: "wallet_addInvokeTransaction", params: { calls: spec.calls } });
       const hash = res && res.transaction_hash;
       if (!hash) throw new Error("no hash");
-      setStatusLink("Gönderildi, bekleniyor: ", hash);
+      setStatusLink("Submitted, waiting for receipt: ", hash);
       const r = await waitForReceipt(hash);
-      if (!r) setStatusLink("Onay gecikti, kaşifte kontrol et: ", hash, "err");
-      else if (r.execution_status === "SUCCEEDED") setStatusLink("Tamam ✓ ", hash, "ok");
-      else setStatusLink("Başarısız: " + String(r.revert_reason || "").slice(0, 200) + " · ", hash, "err");
+      if (!r) setStatusLink("Confirmation delayed, check explorer: ", hash, "err");
+      else if (r.execution_status === "SUCCEEDED") setStatusLink("Done ✓ ", hash, "ok");
+      else setStatusLink("Failed: " + String(r.revert_reason || "").slice(0, 200) + " · ", hash, "err");
     } catch (_) {
-      setStatus("İşlem iptal edildi veya cüzdan reddetti.", "err");
+      setStatus("Transaction cancelled or rejected by wallet.", "err");
     } finally {
       state.busy = false;
       await load();
@@ -361,7 +361,7 @@
       try {
         const r = await rpc("starknet_getTransactionReceipt", { transaction_hash: hash });
         if (r && r.execution_status) return r;
-      } catch (_) { /* henüz yok */ }
+      } catch (_) {}
       await sleep(2500);
     }
     return null;

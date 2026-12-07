@@ -1,8 +1,8 @@
-# Superposed — nadirlik tablosu (512 adet)
+# Superposed — Rarity Table (512 items)
 
 ## Quantum State
 
-| Değer | Adet | Oran |
+| Value | Count | Share |
 |---|---:|---:|
 | \|0⟩ Ground | 154 | 30.1% |
 | \|1⟩ Excited | 128 | 25.0% |
@@ -14,7 +14,7 @@
 
 ## Form
 
-| Değer | Adet | Oran |
+| Value | Count | Share |
 |---|---:|---:|
 | Crystal Lattice | 113 | 22.1% |
 | Plasma Shell | 102 | 19.9% |
@@ -25,7 +25,7 @@
 
 ## Aura
 
-| Değer | Adet | Oran |
+| Value | Count | Share |
 |---|---:|---:|
 | Cyan | 113 | 22.1% |
 | Magenta | 102 | 19.9% |
@@ -37,7 +37,7 @@
 
 ## Eyes
 
-| Değer | Adet | Oran |
+| Value | Count | Share |
 |---|---:|---:|
 | Photon | 153 | 29.9% |
 | Void | 128 | 25.0% |
@@ -47,7 +47,7 @@
 
 ## Headpiece
 
-| Değer | Adet | Oran |
+| Value | Count | Share |
 |---|---:|---:|
 | None | 154 | 30.1% |
 | Halo Ring | 102 | 19.9% |
@@ -58,7 +58,7 @@
 
 ## Artifact
 
-| Değer | Adet | Oran |
+| Value | Count | Share |
 |---|---:|---:|
 | None | 179 | 35.0% |
 | Qubit Chip | 102 | 19.9% |
@@ -69,7 +69,7 @@
 
 ## Background
 
-| Değer | Adet | Oran |
+| Value | Count | Share |
 |---|---:|---:|
 | Quantum Foam | 113 | 22.1% |
 | Probability Grid | 102 | 19.9% |
