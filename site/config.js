@@ -39,6 +39,18 @@ window.QCONFIG = {
     ],
   },
 
+  // Gallery: IPFS gateways for metadata and images, tried in order (each must end with /).
+  // If Pinata / Filebase gives you a dedicated gateway, put it FIRST: the gallery loads much faster.
+  ipfsGateways: [
+    "https://ipfs.io/ipfs/",
+    "https://dweb.link/ipfs/",
+  ],
+
+  // Gallery (optional): link for the "View on marketplace" button in the token detail window.
+  // {contract} and {id} are filled in automatically. Leave empty to hide the button.
+  // Example: "https://marketplace.example/asset/{contract}/{id}"
+  tokenUrlTemplate: "",
+
   explorer: {
     mainnet: "https://voyager.online",
     sepolia: "https://sepolia.voyager.online",

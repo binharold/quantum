@@ -273,12 +273,31 @@ fn test_cannot_exceed_max_supply() {
 }
 
 #[test]
-fn test_free_mint_when_price_is_zero() {
-    let env = setup_with(SUPPLY, 0, LIMIT);
-    open_sale(env);
-    mint_as(env, ALICE(), 2); // no approve required
-    assert_eq!(erc721(env).balance_of(ALICE()), 2);
-    assert_eq!(env.strk.balance_of(OWNER()), 0);
+fn test_constructor_rejects_zero_price() {
+    let strk = deploy_strk();
+    let class = declare("QuantumNFT").unwrap().contract_class();
+    let calldata = nft_calldata(OWNER(), SUPPLY, 0, strk.contract_address, LIMIT);
+    match class.deploy(@calldata) {
+        Result::Ok(_) => panic!("deploy should fail"),
+        Result::Err(data) => assert_eq!(*data.at(0), 'Price must be > 0'),
+    }
+}
+
+#[test]
+#[should_panic(expected: 'Price must be > 0')]
+fn test_price_can_never_be_zero() {
+    // A free mint can never be enabled (owner included).
+    let env = setup();
+    start_cheat_caller_address(env.nft.contract_address, OWNER());
+    env.nft.set_mint_price(0);
+}
+
+#[test]
+#[should_panic(expected: 'Sale is not active')]
+fn test_owner_cannot_mint_while_sale_closed() {
+    // The owner has no special mint path; they pay like everyone once the sale opens.
+    let env = setup();
+    mint_as(env, OWNER(), 1);
 }
 
 #[test]
@@ -298,7 +317,7 @@ fn test_price_change_applies_to_next_mint() {
 #[test]
 #[should_panic(expected: 'ERC20: insufficient allowance')]
 fn test_price_increase_cannot_overcharge_buyer() {
-    // If buyer approved at the old price, a price increase cannot overcharge them.
+    // If the buyer approved at the old price, a price increase cannot pull more from them.
     let env = setup();
     open_sale(env);
     approve(env, ALICE(), PRICE);
@@ -327,46 +346,6 @@ fn test_set_treasury_redirects_payments() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn test_owner_mint_works_while_sale_closed() {
-    let env = setup();
-    start_cheat_caller_address(env.nft.contract_address, OWNER());
-    env.nft.owner_mint(BOB(), 4);
-    stop_cheat_caller_address(env.nft.contract_address);
-    assert_eq!(erc721(env).balance_of(BOB()), 4);
-    assert_eq!(env.nft.total_supply(), 4);
-    // Owner mint does not count against the recipient's wallet limit.
-    assert_eq!(env.nft.minted_by(BOB()), 0);
-}
-
-#[test]
-#[should_panic(expected: 'Exceeds max supply')]
-fn test_owner_mint_respects_max_supply() {
-    let env = setup();
-    start_cheat_caller_address(env.nft.contract_address, OWNER());
-    env.nft.owner_mint(BOB(), 11);
-}
-
-#[test]
-fn test_airdrop() {
-    let env = setup();
-    start_cheat_caller_address(env.nft.contract_address, OWNER());
-    env.nft.airdrop(array![ALICE(), BOB(), VAULT()].span());
-    stop_cheat_caller_address(env.nft.contract_address);
-    assert_eq!(erc721(env).owner_of(1), ALICE());
-    assert_eq!(erc721(env).owner_of(2), BOB());
-    assert_eq!(erc721(env).owner_of(3), VAULT());
-    assert_eq!(env.nft.total_supply(), 3);
-}
-
-#[test]
-#[should_panic(expected: 'Exceeds max supply')]
-fn test_airdrop_respects_max_supply() {
-    let env = setup_with(2, PRICE, LIMIT);
-    start_cheat_caller_address(env.nft.contract_address, OWNER());
-    env.nft.airdrop(array![ALICE(), BOB(), VAULT()].span());
-}
-
-#[test]
 #[should_panic(expected: 'Caller is not the owner')]
 fn test_only_owner_can_open_sale() {
     let env = setup();
@@ -380,22 +359,6 @@ fn test_only_owner_can_change_price() {
     let env = setup();
     start_cheat_caller_address(env.nft.contract_address, ALICE());
     env.nft.set_mint_price(0);
-}
-
-#[test]
-#[should_panic(expected: 'Caller is not the owner')]
-fn test_only_owner_can_owner_mint() {
-    let env = setup();
-    start_cheat_caller_address(env.nft.contract_address, ALICE());
-    env.nft.owner_mint(ALICE(), 1);
-}
-
-#[test]
-#[should_panic(expected: 'Caller is not the owner')]
-fn test_only_owner_can_airdrop() {
-    let env = setup();
-    start_cheat_caller_address(env.nft.contract_address, ALICE());
-    env.nft.airdrop(array![ALICE()].span());
 }
 
 #[test]
@@ -441,8 +404,10 @@ fn test_treasury_cannot_be_payment_token() {
 #[test]
 fn test_reduce_max_supply() {
     let env = setup();
+    open_sale(env);
+    approve(env, BOB(), PRICE * 3);
+    mint_as(env, BOB(), 3);
     start_cheat_caller_address(env.nft.contract_address, OWNER());
-    env.nft.owner_mint(BOB(), 3);
     env.nft.reduce_max_supply(3);
     stop_cheat_caller_address(env.nft.contract_address);
     assert_eq!(env.nft.max_supply(), 3);
@@ -460,8 +425,10 @@ fn test_max_supply_cannot_increase() {
 #[should_panic(expected: 'Invalid max supply')]
 fn test_max_supply_cannot_go_below_minted() {
     let env = setup();
+    open_sale(env);
+    approve(env, BOB(), PRICE * 3);
+    mint_as(env, BOB(), 3);
     start_cheat_caller_address(env.nft.contract_address, OWNER());
-    env.nft.owner_mint(BOB(), 3);
     env.nft.reduce_max_supply(2);
 }
 
@@ -471,11 +438,13 @@ fn test_max_supply_cannot_go_below_minted() {
 
 #[test]
 fn test_token_uri_hidden_then_revealed() {
-    let env = setup();
-    start_cheat_caller_address(env.nft.contract_address, OWNER());
-    env.nft.owner_mint(ALICE(), 7);
+    let env = setup_with(SUPPLY, PRICE, 0); // no per-wallet limit
+    open_sale(env);
+    approve(env, ALICE(), PRICE * 7);
+    mint_as(env, ALICE(), 7);
     assert_eq!(metadata(env).token_uri(7), HIDDEN_URI());
 
+    start_cheat_caller_address(env.nft.contract_address, OWNER());
     env.nft.reveal(BASE_URI());
     stop_cheat_caller_address(env.nft.contract_address);
     assert!(env.nft.is_revealed());

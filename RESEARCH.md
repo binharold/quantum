@@ -37,7 +37,8 @@ Modeling two STRK reference prices (`$0.045` and `$0.069`) at full sell-out:
 | Large & cheap | 1024 | 22 | 22,528 | ~$1,014 | ~$1,554 | Harder to clear on a niche L2 |
 
 - **Why 44 STRK?** Around $2–$3 impulse territory, optimizing for full sell-out and healthy secondary trading + 5% ERC-2981 royalties.
-- **Parameters:** 32 team/giveaway reserve (`owner_mint`, ~6.25%), max 5 per wallet, max 20 per tx, adjustable STRK price in `admin.html`, optional 72h Observation Window collapse via `reduce_max_supply`.
+- **Open public mint only:** no whitelist, launchpad, team reserve, free mint or airdrop. Everyone pays the same STRK price on the project's own site; the contract has no free-mint function and the price can never be 0, so not even the owner can mint around the sale. This removes the usual "the team sniped the rares" suspicion and is a strong launch message.
+- **Parameters:** max 5 per wallet, max 20 per tx, adjustable STRK price in `admin.html`, optional 72h Observation Window collapse via `reduce_max_supply`.
 
 ## 4. Concept: SUPERPOSED
 
@@ -57,9 +58,9 @@ Modeling two STRK reference prices (`$0.045` and `$0.069`) at full sell-out:
 | Phase | Actions |
 |---|---|
 | Week 1 | Launch X account, post logo + unobserved orb + 3–5 previews + Starknet quantum thread; begin rendering 512 assets. |
-| Week 2 | Daily specimen teasers, connect with Starknet communities, run team-reserve allowlist giveaways. |
+| Week 2 | Daily specimen teasers, connect with Starknet communities, lead with "no WL, no team reserve, everyone mints equal". |
 | Week 3 | Finish Sepolia E2E rehearsal, pin SHA-256 provenance hash, announce mint date & 72h window, enable countdown. |
-| Mint Day | Open sale, post milestone updates every 50 mints. |
+| Mint Day | Open sale, post milestone updates every 50 mints; screenshots of the live gallery make good posts. |
 | Reveal | Collapse unminted supply if needed, announce seed block, reveal live, freeze metadata permanently. |
 
 **Estimated Budget (<$100):** AI generation plan ($10–30), IPFS pinning via Filebase/Pinata ($0–20), Starknet gas (a few STRK), static hosting on GitHub Pages / Netlify / Vercel (free), optional custom domain ($10–15/yr).
@@ -67,5 +68,7 @@ Modeling two STRK reference prices (`$0.045` and `$0.069`) at full sell-out:
 ## 7. Key Risks & Technical Overview
 
 - **Risks:** Small Starknet NFT demand (mitigated via pre-mint community & 72h Observation Window), STRK price volatility around token unlocks, optional marketplace enforcement of ERC-2981 royalties, occasional L2 sequencer downtime, commercial AI licensing compliance. Never market as an investment product.
-- **Smart Contract (`contract/src/quantum_nft.cairo`):** Cairo 2.18 + OpenZeppelin 4.0.1 (`ERC721`, `OwnableTwoStep`, `ERC2981`, `SRC5`). Non-upgradeable, checks-effects-interactions, `mint` instead of `safe_mint`, direct-to-treasury payouts, supply decrease-only, irreversible `freeze_metadata`, EIP-4906 `BatchMetadataUpdate`.
+- **Smart Contract (`contract/src/quantum_nft.cairo`):** Cairo 2.18 + OpenZeppelin 4.0.1 (`ERC721`, `OwnableTwoStep`, `ERC2981`, `SRC5`). Non-upgradeable, checks-effects-interactions, `mint` instead of `safe_mint`, direct-to-treasury payouts, no `owner_mint` / `airdrop` (the paid `mint` is the only way to create a token), price can never be 0, supply decrease-only, irreversible `freeze_metadata`, EIP-4906 `BatchMetadataUpdate`.
+- **Gallery (`site/`):** Serverless. `owner_of` / `token_uri` via JSON-RPC batches of 40 (falls back to single calls when a node refuses batches), metadata and art via ordered IPFS gateways. Metadata is untrusted: all text is rendered with `textContent`, lengths are capped, responses over 200 KB are ignored, and only `ipfs://`, `ar://`, `https://` and image `data:` URLs are accepted (`javascript:` and the rest are dropped).
+- **Tests:** 36 `snforge` contract tests (not compiled in the sandbox; run them before deploying), 63 site/gallery checks and 43 admin-panel checks in Playwright, including batch fallback, a dead IPFS gateway, the Mine tab, search, paging, mobile layout and an XSS attempt via malicious metadata.
 - **Frontend & Admin (`site/`):** Zero-dependency JS, multi-RPC failover, exact-amount `approve` + `mint` multicall, payment token verification, strict CSP (`'self'`), zero `innerHTML`, double confirmation on irreversible admin actions, verified E2E via Playwright & `starknet.js` calldata checks.

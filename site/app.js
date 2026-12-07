@@ -17,6 +17,8 @@
     mint_info: "0x37a085bcf6276a09bd7d2caecc37717dd4f2d0fc8121b84cd05bda33be200c7",
     minted_by: "0x1b3d1f3c72cd185a92290f16ee65b247b5add9a3e30562cbce9ab991d1f9907",
     balance_of: "0x35a73cd311a05d46deda634c5ee045db92f811b4e74bca4437fcb5302b7af33",
+    token_uri: "0x226ad7e84c1fe08eb4c525ed93cccadf9517670341304571e66f7c4f95cbe54",
+    owner_of: "0x3552df12bdc6089cf963c40c4cf56fbfd4bd14680c244d1c5494c2790f1ea5c",
     MintedEvent: "0x10bf1371d2e8135b470f00faa9f2c8b17d141530da60511c52125e2228908e5",
   };
   const MAX_PER_TX = 20; // matches MAX_PER_TX in the contract
@@ -57,6 +59,17 @@
     pat_sup: "Superposition (512 states)",
     reg_super: "Superpose (H⊗⁹)",
     reg_sup_btn_stop: "Hold Wave",
+    gal_empty: "No entity has been observed yet. Be the first Observer.",
+    gal_preview: "The live register opens with the mint. Minted tokens will appear here, read straight from Starknet.",
+    gal_mine_empty: "This wallet does not hold a Superposed yet.",
+    gal_connect: "Connect your wallet to see your entities.",
+    gal_scanning: "Scanning the register for your entities…",
+    gal_not_found: "#{n} has not been observed yet.",
+    gal_you: "You",
+    gal_unobserved: "Unobserved",
+    gal_count: "{n} observed",
+    gal_meta_err: "Metadata could not be loaded. Try again shortly.",
+    see_gallery: "See in gallery",
   };
 
   // ------------------------------------------------------------------
@@ -211,6 +224,7 @@
     return typeof a === "string" && /^0x[0-9a-fA-F]{1,64}$/.test(a) && BigInt(a) !== 0n;
   }
   const toHex = (n) => "0x" + BigInt(n).toString(16);
+  const addr64 = (n) => "0x" + BigInt(n).toString(16).padStart(64, "0"); // full 64-digit address
   const sameAddr = (a, b) => { try { return BigInt(a) === BigInt(b); } catch (_) { return false; } };
   const u256 = (low, high) => BigInt(low) + (BigInt(high) << 128n);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -234,23 +248,30 @@
   // ------------------------------------------------------------------
   // RPC (read-only)
   // ------------------------------------------------------------------
+  const rpcUrls = () => ((C.rpcUrls && C.rpcUrls[network]) || []).filter((u) => safeUrl(u));
+
+  async function postJson(url, body, ms = 12000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function rpc(method, params) {
-    const urls = (C.rpcUrls && C.rpcUrls[network]) || [];
     let lastErr = new Error("no rpc");
-    for (const url of urls) {
-      if (!safeUrl(url)) continue;
+    for (const url of rpcUrls()) {
       try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 12000);
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-          signal: ctrl.signal,
-        });
-        clearTimeout(timer);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const json = await res.json();
+        const json = await postJson(url, { jsonrpc: "2.0", id: 1, method, params });
         if (json.error) {
           const e = new Error(json.error.message || "rpc error");
           e.rpcCode = json.error.code;
@@ -337,6 +358,7 @@
       state.rpcDown = true;
     }
     render();
+    syncGallery();
     loadBlockHeight();
   }
 
@@ -505,6 +527,20 @@
     } else if (receipt.execution_status === "SUCCEEDED") {
       const ids = mintedIds(receipt);
       setStatusLink(t("st_success") + (ids.length ? ids.map((n) => "#" + n).join(", ") + " · " : ""), short(txHash), explorerTx(txHash), "ok");
+      const see = document.createElement("button");
+      see.type = "button";
+      see.className = "linklike";
+      see.textContent = t("see_gallery");
+      see.addEventListener("click", () => {
+        gal.filter = "mine";
+        gal.shown = GALLERY_PAGE;
+        gal.search = "";
+        $("galSearch").value = "";
+        renderGallery();
+        if (gal.mine === null) scanMine();
+        $("gallery").scrollIntoView({ behavior: "smooth" });
+      });
+      $("status").append(" · ", see);
       $("orb").classList.add("collapsed");
     } else {
       setStatusLink(t("st_reverted") + friendlyRevert(receipt.revert_reason) + " · ", short(txHash), explorerTx(txHash), "err");
@@ -992,6 +1028,449 @@
   }
 
   // ------------------------------------------------------------------
+  // Gallery: minted NFTs, read straight from the chain (owner_of, token_uri) and IPFS.
+  // No server. All text goes through textContent; links and images are validated.
+  // ------------------------------------------------------------------
+  const GALLERY_PAGE = 24;
+  const BATCH_SIZE = 40;
+  const DEFAULT_GATEWAYS = ["https://ipfs.io/ipfs/", "https://dweb.link/ipfs/"];
+  const gateways = (Array.isArray(C.ipfsGateways) ? C.ipfsGateways : DEFAULT_GATEWAYS)
+    .filter((g) => safeUrl(g) && g.endsWith("/"));
+
+  const gal = {
+    filter: "all",      // "all" | "mine"
+    sort: "desc",       // "desc" (newest) | "asc"
+    search: "",
+    shown: GALLERY_PAGE,
+    minted: -1,         // minted count the gallery last rendered
+    revealed: null,
+    owners: new Map(),  // id -> address (hex)
+    uris: new Map(),    // id -> token_uri
+    meta: new Map(),    // uri -> Promise<meta|null>
+    cards: new Map(),   // id -> card elements
+    mine: null,         // token ids of the connected wallet (null = not scanned)
+    mineFor: "",
+    scanning: false,
+    ready: false,
+    gen: 0,
+  };
+
+  const callReq = (to, selector, calldata = []) => ({
+    request: { contract_address: to, entry_point_selector: selector, calldata },
+    block_id: "latest",
+  });
+
+  /** Many reads: JSON-RPC batch request; if no node supports it, single calls (max 6 in parallel). */
+  async function rpcMany(method, paramsList) {
+    const out = [];
+    for (let i = 0; i < paramsList.length; i += BATCH_SIZE) {
+      out.push(...(await rpcChunk(method, paramsList.slice(i, i + BATCH_SIZE))));
+    }
+    return out;
+  }
+
+  async function rpcChunk(method, list) {
+    for (const url of rpcUrls()) {
+      try {
+        const res = await postJson(url, list.map((params, id) => ({ jsonrpc: "2.0", id, method, params })), 20000);
+        if (!Array.isArray(res)) continue;
+        const out = new Array(list.length);
+        for (const r of res) {
+          if (r && Number.isInteger(r.id) && r.id >= 0 && r.id < list.length) {
+            out[r.id] = r.error ? { error: r.error } : { result: r.result };
+          }
+        }
+        if (out.every(Boolean)) return out;
+      } catch (_) { /* next node */ }
+    }
+    // Batch failed on every node: fall back to single calls.
+    const out = new Array(list.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < list.length) {
+        const k = next++;
+        try { out[k] = { result: await rpc(method, list[k]) }; } catch (e) { out[k] = { error: e }; }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, list.length) }, worker));
+    return out;
+  }
+
+  /** Cairo ByteArray (felt array) -> string. null for malformed data. */
+  function decodeByteArray(felts) {
+    try {
+      const n = Number(BigInt(felts[0]));
+      if (!Number.isInteger(n) || n < 0 || n > 64 || felts.length < n + 3) return null;
+      const bytes = [];
+      const push = (word, len) => {
+        let w = BigInt(word);
+        const chunk = new Array(len);
+        for (let k = len - 1; k >= 0; k--) { chunk[k] = Number(w & 0xffn); w >>= 8n; }
+        bytes.push(...chunk);
+      };
+      for (let k = 0; k < n; k++) push(felts[1 + k], 31);
+      const pendingLen = Number(BigInt(felts[2 + n]));
+      if (pendingLen < 0 || pendingLen > 30) return null;
+      push(felts[1 + n], pendingLen);
+      return new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(bytes));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** ipfs:// / ar:// / https:// -> https URLs to try. Everything else is rejected. */
+  function httpCandidates(uri, allowData) {
+    const u = String(uri || "").trim();
+    if (u.startsWith("ipfs://")) {
+      const path = u.slice(7).replace(/^ipfs\//, "");
+      if (!/^[A-Za-z0-9]{20,100}(\/[A-Za-z0-9._~%\-\/]*)?$/.test(path)) return [];
+      return gateways.map((g) => g + path);
+    }
+    if (u.startsWith("ar://")) {
+      const path = u.slice(5);
+      return /^[A-Za-z0-9_\-]{20,100}(\/[A-Za-z0-9._~%\-\/]*)?$/.test(path) ? ["https://arweave.net/" + path] : [];
+    }
+    if (/^https:\/\//.test(u)) {
+      try { return new URL(u).protocol === "https:" ? [u] : []; } catch (_) { return []; }
+    }
+    if (allowData && /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/.test(u) && u.length < 500000) return [u];
+    return [];
+  }
+
+  const clip = (v, max) => String(v ?? "").slice(0, max);
+
+  function fetchMeta(uri) {
+    if (gal.meta.has(uri)) return gal.meta.get(uri);
+    const p = (async () => {
+      for (const url of httpCandidates(uri, false)) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 15000);
+        try {
+          const res = await fetch(url, { signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer" });
+          if (!res.ok) continue;
+          const text = await res.text();
+          if (text.length > 200000) continue;
+          const j = JSON.parse(text);
+          if (!j || typeof j !== "object") continue;
+          const attrs = Array.isArray(j.attributes)
+            ? j.attributes.slice(0, 40)
+              .filter((a) => a && typeof a === "object")
+              .map((a) => [clip(a.trait_type, 60), clip(a.value, 120)])
+            : [];
+          return {
+            name: clip(j.name, 120),
+            description: clip(j.description, 1000),
+            images: httpCandidates(j.image, true),
+            attrs,
+          };
+        } catch (_) {
+          /* next gateway */
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      return null;
+    })();
+    gal.meta.set(uri, p);
+    p.then((m) => { if (!m) setTimeout(() => gal.meta.delete(uri), 30000); }); // on failure: allow a retry after 30 s
+    return p;
+  }
+
+  /** Tries to load the image from each gateway in turn. */
+  function setImage(img, candidates) {
+    const list = candidates.slice();
+    img.onerror = () => {
+      if (list.length) img.src = list.shift();
+      else { img.onerror = null; img.removeAttribute("src"); img.closest(".nft-media")?.classList.add("broken"); }
+    };
+    img.onload = () => img.closest(".nft-media")?.classList.add("loaded");
+    if (list.length) img.src = list.shift();
+    else img.onerror(); // no valid image URL: show as broken
+  }
+
+  function tierOf(value) {
+    const v = String(value);
+    if (/Q-Day/i.test(v)) return "legendary";
+    if (/Bell/i.test(v)) return "epic";
+    if (/Entangled|ψ/i.test(v)) return "rare";
+    return "";
+  }
+
+  function getCard(id) {
+    let c = gal.cards.get(id);
+    if (c) return c;
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "nft-card";
+    el.dataset.id = String(id);
+    const media = document.createElement("div");
+    media.className = "nft-media";
+    const img = document.createElement("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    media.appendChild(img);
+    const info = document.createElement("div");
+    info.className = "nft-info";
+    const idEl = document.createElement("span");
+    idEl.className = "nft-id mono";
+    idEl.textContent = "#" + id;
+    const chip = document.createElement("span");
+    chip.className = "nft-chip";
+    chip.hidden = true;
+    const owner = document.createElement("span");
+    owner.className = "nft-owner mono";
+    info.append(idEl, chip, owner);
+    el.append(media, info);
+    el.addEventListener("click", () => openToken(id));
+    c = { el, img, chip, owner, uri: "" };
+    gal.cards.set(id, c);
+    return c;
+  }
+
+  function paintOwner(id) {
+    const c = gal.cards.get(id);
+    const o = gal.owners.get(id);
+    if (!c || !o) return;
+    const mine = state.account && sameAddr(o, state.account);
+    c.owner.textContent = mine ? t("gal_you") : short(o);
+    c.el.classList.toggle("is-mine", !!mine);
+  }
+
+  async function paintMeta(id) {
+    const c = gal.cards.get(id);
+    const uri = gal.uris.get(id);
+    if (!c || !uri || c.uri === uri) return;
+    c.uri = uri;
+    const m = await fetchMeta(uri);
+    if (c.uri !== uri) return;
+    if (!m) { c.uri = ""; c.el.querySelector(".nft-media").classList.add("broken"); return; }
+    c.el.querySelector(".nft-media").classList.remove("broken");
+    setImage(c.img, m.images);
+    c.img.alt = m.name || "#" + id;
+    const qs = m.attrs.find(([k]) => k === "Quantum State");
+    const value = qs ? qs[1] : (state.info && !state.info.revealed ? t("gal_unobserved") : "");
+    c.chip.textContent = value;
+    c.chip.hidden = !value;
+    c.chip.className = "nft-chip " + (qs ? tierOf(value) : "hidden-state");
+  }
+
+  /** Batch-reads owner and token_uri for the visible cards from the chain. */
+  async function hydrate(ids, gen) {
+    const needUri = ids.filter((id) => !gal.uris.has(id));
+    const reqs = [
+      ...ids.map((id) => callReq(contract, SEL.owner_of, [toHex(id), "0x0"])),
+      ...needUri.map((id) => callReq(contract, SEL.token_uri, [toHex(id), "0x0"])),
+    ];
+    let res;
+    try { res = await rpcMany("starknet_call", reqs); } catch (_) { return; }
+    if (gen !== gal.gen) return;
+    ids.forEach((id, k) => {
+      const r = res[k];
+      if (r && r.result && r.result[0]) { gal.owners.set(id, addr64(r.result[0])); paintOwner(id); }
+    });
+    needUri.forEach((id, k) => {
+      const r = res[ids.length + k];
+      const uri = r && r.result ? decodeByteArray(r.result) : null;
+      if (uri) gal.uris.set(id, uri);
+    });
+    // metadata: at most 6 in parallel
+    let next = 0;
+    const worker = async () => { while (next < ids.length) { const id = ids[next++]; await paintMeta(id); } };
+    await Promise.all(Array.from({ length: Math.min(6, ids.length) }, worker));
+  }
+
+  function galleryIds() {
+    const minted = state.info ? Number(state.info.minted) : 0;
+    if (gal.search) {
+      const n = Number(gal.search);
+      return Number.isInteger(n) && n >= 1 && n <= minted ? [n] : [];
+    }
+    let ids;
+    if (gal.filter === "mine") ids = (gal.mine || []).slice();
+    else ids = Array.from({ length: minted }, (_, k) => k + 1);
+    ids.sort((a, b) => (gal.sort === "asc" ? a - b : b - a));
+    return ids;
+  }
+
+  function galMessage(text) {
+    const el = $("galMsg");
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+
+  function renderSkeleton(n) {
+    const frag = [];
+    for (let k = 0; k < n; k++) {
+      const d = document.createElement("div");
+      d.className = "nft-card skeleton";
+      d.setAttribute("aria-hidden", "true");
+      const m = document.createElement("div");
+      m.className = "nft-media";
+      const i = document.createElement("div");
+      i.className = "nft-info";
+      d.append(m, i);
+      frag.push(d);
+    }
+    $("galGrid").replaceChildren(...frag);
+  }
+
+  function renderGallery() {
+    const gen = ++gal.gen;
+    const minted = state.info ? Number(state.info.minted) : 0;
+    $("galCount").textContent = state.info ? t("gal_count", { n: minted }) : "";
+    $("galAll").classList.toggle("is-active", gal.filter === "all");
+    $("galMine").classList.toggle("is-active", gal.filter === "mine");
+    $("galAll").setAttribute("aria-selected", String(gal.filter === "all"));
+    $("galMine").setAttribute("aria-selected", String(gal.filter === "mine"));
+    $("galMineCount").textContent = gal.mine && state.account ? `(${gal.mine.length})` : "";
+    $("galMore").hidden = true;
+
+    if (!contract) { renderSkeleton(8); galMessage(t("gal_preview")); return; }
+    if (!state.info) { renderSkeleton(8); galMessage(""); return; }
+    if (gal.filter === "mine") {
+      if (!state.account) { $("galGrid").replaceChildren(); galMessage(t("gal_connect")); return; }
+      if (gal.mine === null || gal.scanning) { renderSkeleton(4); galMessage(t("gal_scanning")); return; }
+    }
+    const ids = galleryIds();
+    if (!ids.length) {
+      $("galGrid").replaceChildren();
+      galMessage(gal.search ? t("gal_not_found", { n: gal.search }) : gal.filter === "mine" ? t("gal_mine_empty") : t("gal_empty"));
+      return;
+    }
+    galMessage("");
+    const visible = ids.slice(0, gal.shown);
+    $("galGrid").replaceChildren(...visible.map((id) => getCard(id).el));
+    visible.forEach(paintOwner);
+    $("galMore").hidden = ids.length <= visible.length;
+    hydrate(visible, gen);
+  }
+
+  /** "Mine": finds the tokens owned by the connected wallet. */
+  async function scanMine() {
+    if (!contract || !state.account || !state.info || gal.scanning) return;
+    const account = state.account;
+    gal.scanning = true;
+    renderGallery();
+    try {
+      const minted = Number(state.info.minted);
+      const bal = await call(contract, SEL.balance_of, [account]);
+      let mine = [];
+      if (u256(bal[0], bal[1]) > 0n) {
+        const ids = Array.from({ length: minted }, (_, k) => k + 1);
+        const res = await rpcMany("starknet_call", ids.map((id) => callReq(contract, SEL.owner_of, [toHex(id), "0x0"])));
+        ids.forEach((id, k) => {
+          const r = res[k];
+          if (r && r.result && r.result[0]) {
+            gal.owners.set(id, addr64(r.result[0]));
+            if (sameAddr(r.result[0], account)) mine.push(id);
+          }
+        });
+      }
+      if (account === state.account) { gal.mine = mine; gal.mineFor = account; }
+    } catch (e) {
+      console.warn("scan failed", e);
+      gal.mine = null;
+      if (gal.filter === "mine") galMessage(t("st_rpc"));
+    } finally {
+      gal.scanning = false;
+    }
+    if (gal.filter === "mine" && gal.mine !== null) renderGallery();
+    else $("galMineCount").textContent = gal.mine && state.account ? `(${gal.mine.length})` : "";
+  }
+
+  /** After loadInfo: refresh the gallery on new mints or reveal. */
+  function syncGallery() {
+    if (!state.info) { renderGallery(); return; }
+    const minted = Number(state.info.minted);
+    const revealed = state.info.revealed;
+    if (gal.revealed !== null && gal.revealed !== revealed) {
+      // Revealed: drop the old (hidden) URIs and cards.
+      gal.uris.clear();
+      gal.meta.clear();
+      gal.cards.clear();
+    }
+    const changed = minted !== gal.minted || revealed !== gal.revealed;
+    const accountChanged = gal.mineFor !== state.account;
+    gal.minted = minted;
+    gal.revealed = revealed;
+    if (changed || accountChanged) {
+      gal.mine = null; // new mint / transfer / wallet: "Mine" must be rescanned
+      gal.mineFor = state.account;
+      renderGallery();
+    }
+    if (gal.filter === "mine" && gal.mine === null && state.account) scanMine();
+  }
+
+  async function openToken(id) {
+    const d = $("tokenDialog");
+    $("tdId").textContent = "#" + id;
+    $("tdName").textContent = "…";
+    $("tdDesc").textContent = "";
+    $("tdAttrs").replaceChildren();
+    const img = $("tdImg");
+    img.removeAttribute("src");
+    img.alt = "";
+    img.closest(".nft-media").classList.remove("loaded", "broken");
+    const owner = gal.owners.get(id);
+    const ownerEl = $("tdOwner");
+    ownerEl.textContent = owner ? (state.account && sameAddr(owner, state.account) ? `${t("gal_you")} · ${short(owner)}` : owner) : "—";
+    if (owner) ownerEl.href = explorerContract(owner); else ownerEl.removeAttribute("href");
+    const tpl = typeof C.tokenUrlTemplate === "string" ? C.tokenUrlTemplate : "";
+    const market = safeUrl(tpl.replace("{contract}", contract).replace("{id}", String(id)));
+    $("tdMarket").hidden = !market;
+    if (market) $("tdMarket").href = market;
+    if (!d.open) d.showModal();
+
+    const uri = gal.uris.get(id);
+    const m = uri ? await fetchMeta(uri) : null;
+    if ($("tdId").textContent !== "#" + id) return; // another token was opened meanwhile
+    if (!m) { $("tdName").textContent = t("gal_meta_err"); img.closest(".nft-media").classList.add("broken"); return; }
+    $("tdName").textContent = m.name || "#" + id;
+    $("tdDesc").textContent = m.description;
+    img.alt = m.name || "";
+    setImage(img, m.images);
+    const rows = [];
+    for (const [k, v] of m.attrs) {
+      const wrap = document.createElement("div");
+      wrap.className = "attr " + (k === "Quantum State" ? tierOf(v) : "");
+      const dt = document.createElement("dt");
+      dt.textContent = k;
+      const dd = document.createElement("dd");
+      dd.textContent = v;
+      wrap.append(dt, dd);
+      rows.push(wrap);
+    }
+    $("tdAttrs").replaceChildren(...rows);
+  }
+
+  function initGallery() {
+    $("galAll").addEventListener("click", () => { gal.filter = "all"; gal.shown = GALLERY_PAGE; renderGallery(); });
+    $("galMine").addEventListener("click", () => {
+      gal.filter = "mine";
+      gal.shown = GALLERY_PAGE;
+      if (!state.account && contract) { renderGallery(); openWalletDialog(); return; }
+      renderGallery();
+      if (gal.mine === null) scanMine();
+    });
+    $("galSort").addEventListener("change", (e) => { gal.sort = e.target.value === "asc" ? "asc" : "desc"; gal.shown = GALLERY_PAGE; renderGallery(); });
+    let timer = 0;
+    $("galSearch").addEventListener("input", (e) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        gal.search = String(e.target.value).replace(/[^0-9]/g, "").slice(0, 6);
+        renderGallery();
+      }, 250);
+    });
+    $("galMore").addEventListener("click", () => { gal.shown += GALLERY_PAGE; renderGallery(); });
+    const d = $("tokenDialog");
+    d.addEventListener("click", (e) => { if (e.target === d) d.close(); }); // close on backdrop click
+    gal.ready = true;
+    renderGallery();
+  }
+
+  // ------------------------------------------------------------------
   // Initialize
   // ------------------------------------------------------------------
   function initLinks() {
@@ -1023,6 +1502,7 @@
     initSpecimens();
     initRegister();
     initTraits();
+    initGallery();
     render();
     startField();
     tickCountdown();

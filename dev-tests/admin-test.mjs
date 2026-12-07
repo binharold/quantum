@@ -118,31 +118,15 @@ const browser = await chromium.launch();
   r = await act(page, 'price', { inPrice: '1e5' });
   check(!r.sent && r.status.includes('Invalid'), 'price rejects "1e5"');
   r = await act(page, 'price', { inPrice: '0' });
-  check(r.sent && eqCalldata(r.calls[0].calldata, ['0x0', '0x0']), 'price 0 (free mint) allowed');
+  check(!r.sent && r.status.includes('cannot be 0'), 'price 0 (free mint) rejected');
+  r = await act(page, 'price', { inPrice: '0.000' });
+  check(!r.sent, 'price 0.000 rejected');
+  check(!(await page.$('[data-act="ownerMint"]')) && !(await page.$('[data-act="airdrop"]')), 'no free mint / airdrop buttons');
 
   r = await act(page, 'limit', { inLimit: '3' });
   check(r.sent && r.calls[0].entry_point === 'set_max_per_wallet' && eqCalldata(r.calls[0].calldata, ['0x3']), 'limit 3');
   r = await act(page, 'limit', { inLimit: '-1' });
   check(!r.sent, 'limit rejects negative');
-
-  r = await act(page, 'ownerMint', { inMintTo: OTHER, inMintQty: '25' });
-  check(r.sent && r.calls[0].entry_point === 'owner_mint' && eqCalldata(r.calls[0].calldata, [OTHER, '0x19']), 'owner_mint(other, 25)');
-  r = await act(page, 'ownerMint', { inMintTo: OTHER, inMintQty: '101' });
-  check(!r.sent, 'owner_mint rejects > 100');
-  r = await act(page, 'ownerMint', { inMintTo: '0x0', inMintQty: '1' });
-  check(!r.sent, 'owner_mint rejects zero address');
-  r = await act(page, 'ownerMint', { inMintTo: '0x' + 'f'.repeat(64), inMintQty: '1' });
-  check(!r.sent, 'owner_mint rejects out-of-range address');
-
-  const drop = [OTHER, '0x123', '0xabc'];
-  r = await act(page, 'airdrop', { inAirdrop: drop.join('\n') + '\n' });
-  check(r.sent && r.calls[0].entry_point === 'airdrop' && eqCalldata(r.calls[0].calldata, CallData.compile([drop])), 'airdrop calldata = Span encoding from starknet.js');
-  r = await act(page, 'airdrop', { inAirdrop: `${OTHER}\n0x123\n0x0123` });
-  check(!r.sent && r.status.includes('Duplicate'), 'airdrop rejects duplicates (0x123 == 0x0123)');
-  r = await act(page, 'airdrop', { inAirdrop: Array.from({ length: 101 }, (_, k) => hex(k + 1)).join('\n') });
-  check(!r.sent && r.status.includes('100'), 'airdrop rejects > 100 recipients');
-  r = await act(page, 'airdrop', { inAirdrop: '0x1, hello' });
-  check(!r.sent, 'airdrop rejects garbage line');
 
   const uris = [
     'ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/',
@@ -170,6 +154,12 @@ const browser = await chromium.launch();
 
   r = await act(page, 'treasury', { inTreasury: OTHER });
   check(r.sent && r.calls[0].entry_point === 'set_treasury' && eqCalldata(r.calls[0].calldata, [OTHER]), 'set_treasury');
+  r = await act(page, 'treasury', { inTreasury: '0x0' });
+  check(!r.sent, 'treasury rejects zero address');
+  r = await act(page, 'treasury', { inTreasury: '0x' + 'f'.repeat(64) });
+  check(!r.sent, 'treasury rejects out-of-range address');
+  r = await act(page, 'treasury', { inTreasury: 'hello' });
+  check(!r.sent, 'treasury rejects garbage');
   r = await act(page, 'treasury', { inTreasury: NFT });
   check(!r.sent, 'treasury cannot be the NFT contract');
   r = await act(page, 'treasury', { inTreasury: STRK });

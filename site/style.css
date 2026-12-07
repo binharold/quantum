@@ -81,7 +81,9 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; } /* never let .btn / .no-wallet display rules override the hidden attribute */
 html { scroll-behavior: smooth; }
+section[id] { scroll-margin-top: 72px; } /* anchor jumps land below the sticky top bar */
 body {
   margin: 0;
   min-height: 100vh;
@@ -1159,6 +1161,191 @@ details p { color: var(--ink-2); margin: 10px 0 0; font-size: 0.93rem; }
 }
 .footer-ecosys { margin: 10px 0 4px; }
 
+/* ---------- Section 03: Live On-Chain Register (Gallery) ---------- */
+.gal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.gal-head .section-head { margin-bottom: 0; }
+.gal-count {
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-hi);
+  padding: 5px 10px;
+  border: 1px solid rgba(217, 167, 86, 0.35);
+  border-radius: 6px;
+  background: rgba(217, 167, 86, 0.08);
+}
+.gal-count:empty { display: none; }
+.gal-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 24px 0 16px;
+}
+.gal-tabs { display: flex; gap: 6px; }
+.gal-tabs .trait-tab { font-size: 0.8rem; padding: 8px 14px; }
+.gal-tools { display: flex; gap: 8px; }
+.gal-input {
+  font: inherit;
+  font-size: 0.84rem;
+  color: var(--ink);
+  background: var(--bg-inset);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 11px;
+  min-width: 0;
+}
+.gal-input:focus { outline: none; border-color: var(--cryo); }
+#galSearch { width: 140px; }
+.gal-input option { background: var(--bg-card); }
+.gal-msg {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  text-align: center;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+  background: rgba(241, 244, 249, 0.02);
+}
+.gal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+  gap: 12px;
+}
+.gal-more { display: flex; justify-content: center; margin-top: 20px; }
+
+.nft-card {
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+}
+.nft-card:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.nft-card:focus-visible { outline: 2px solid var(--cryo); outline-offset: 2px; }
+.nft-card.is-mine {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px rgba(217, 167, 86, 0.35);
+}
+.nft-media {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 46%, rgba(56, 189, 248, 0.12), transparent 52%),
+    var(--bg-inset);
+}
+.nft-media::after {
+  content: "|ψ⟩";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 1.3rem;
+  color: rgba(241, 244, 249, 0.28);
+  animation: gal-pulse 2.4s ease-in-out infinite;
+}
+.nft-media img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.nft-media.loaded img { opacity: 1; }
+.nft-media.loaded::after { display: none; }
+.nft-media.broken::after { content: "|?⟩"; animation: none; }
+@keyframes gal-pulse { 50% { opacity: 0.35; } }
+.nft-info {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 9px 11px;
+  min-height: 40px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+}
+.nft-id { font-weight: 700; font-size: 0.85rem; }
+.nft-owner { margin-left: auto; color: var(--ink-muted); font-size: 0.72rem; }
+.nft-card.is-mine .nft-owner { color: var(--gold-hi); font-weight: 700; }
+.nft-chip {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nft-chip.rare { color: var(--cryo); border-color: rgba(56, 189, 248, 0.45); }
+.nft-chip.epic { color: var(--stark); border-color: rgba(236, 121, 107, 0.5); }
+.nft-chip.legendary { color: var(--gold-hi); border-color: rgba(217, 167, 86, 0.6); background: rgba(217, 167, 86, 0.1); }
+.nft-card.skeleton { cursor: default; pointer-events: none; }
+.nft-card.skeleton .nft-info {
+  background: linear-gradient(90deg, transparent, rgba(241, 244, 249, 0.05), transparent);
+  background-size: 200% 100%;
+  animation: gal-shimmer 1.6s linear infinite;
+}
+@keyframes gal-shimmer { to { background-position: -200% 0; } }
+
+.linklike {
+  font: inherit;
+  color: var(--cryo);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ---------- Token Dialog ---------- */
+.dialog.token-dialog {
+  max-width: 900px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(241, 244, 249, 0.15) transparent;
+}
+.token-inner { display: grid; grid-template-columns: 1fr 1fr; }
+.token-media { align-self: stretch; background: var(--bg); } /* fill the whole left column */
+.token-media img { object-fit: contain; } /* never crop the artwork */
+.token-body { padding: 22px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.token-id { margin: 0; color: var(--cryo); font-size: 0.8rem; letter-spacing: 0.08em; }
+.token-body h3 { margin: 0; font-family: var(--display); font-size: 1.35rem; }
+.token-desc { margin: 0; font-size: 0.9rem; }
+.token-desc:empty { display: none; }
+.token-attrs { margin: 4px 0; }
+.token-attrs dd { overflow-wrap: anywhere; }
+.token-attrs .rare dd { color: var(--cryo); }
+.token-attrs .epic dd { color: var(--stark); }
+.token-attrs .legendary { border-color: rgba(217, 167, 86, 0.5); }
+.token-attrs .legendary dd { color: var(--gold-hi); }
+.token-owner { margin: 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; font-size: 0.85rem; }
+.token-owner a { word-break: break-all; font-size: 0.8rem; }
+.token-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+.token-actions form { margin: 0; }
+
 /* ---------- Wallet Dialog ---------- */
 .dialog {
   border: 1px solid var(--line-strong);
@@ -1226,6 +1413,19 @@ details p { color: var(--ink-2); margin: 10px 0 0; font-size: 0.93rem; }
   .brand-name { display: none; }
   .stats li { padding: 11px 10px; }
   .stat-num { font-size: 1.2rem; }
+}
+
+@media (max-width: 900px) {
+  .token-inner { grid-template-columns: 1fr; }
+  .token-media { max-height: 52vh; }
+}
+@media (max-width: 600px) {
+  .gal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .gal-toolbar { flex-direction: column; align-items: stretch; }
+  .gal-tools { width: 100%; }
+  #galSearch { flex: 1; width: auto; }
+  .nft-owner { margin-left: 0; width: 100%; }
+  .token-body { padding: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

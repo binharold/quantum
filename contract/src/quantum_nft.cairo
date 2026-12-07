@@ -4,8 +4,8 @@
 // Built on OpenZeppelin Contracts for Cairo v4.0.1.
 //
 // Features:
-//   * Paid public mint via STRK (or any ERC-20 token)
-//   * Owner free mint (owner_mint) and batch distribution (airdrop)
+//   * Paid public mint via STRK. NO free mint / airdrop: everyone, the owner included,
+//     pays the same price and follows the same rules (sale open, per-wallet limit).
 //   * Price, per-wallet limit, and sale toggle are owner-configurable
 //   * Max supply can ONLY be reduced (protects collectors; never inflatable)
 //   * Hidden reveal: "Superposition" (single pre-reveal artifact) -> "Collapse" (reveal)
@@ -50,8 +50,6 @@ pub trait IQuantumNFT<TState> {
     fn is_metadata_frozen(self: @TState) -> bool;
 
     // ---- Owner only ----
-    fn owner_mint(ref self: TState, to: ContractAddress, quantity: u32);
-    fn airdrop(ref self: TState, recipients: Span<ContractAddress>);
     fn set_sale_active(ref self: TState, active: bool);
     fn set_mint_price(ref self: TState, new_price: u256);
     fn set_max_per_wallet(ref self: TState, new_limit: u32);
@@ -105,8 +103,6 @@ pub mod QuantumNFT {
 
     /// Maximum NFTs per public mint transaction.
     pub const MAX_PER_TX: u32 = 20;
-    /// Upper bound per owner_mint / airdrop batch (to stay within tx size limits).
-    pub const MAX_OWNER_BATCH: u32 = 100;
     /// Default royalty: 500 / 10_000 = 5%
     pub const DEFAULT_ROYALTY_BPS: u128 = 500;
     /// ASCII '/'
@@ -115,6 +111,7 @@ pub mod QuantumNFT {
     pub mod Errors {
         pub const SALE_NOT_ACTIVE: felt252 = 'Sale is not active';
         pub const ZERO_QUANTITY: felt252 = 'Quantity must be > 0';
+        pub const ZERO_PRICE: felt252 = 'Price must be > 0';
         pub const TX_LIMIT: felt252 = 'Too many in one tx';
         pub const SOLD_OUT: felt252 = 'Exceeds max supply';
         pub const WALLET_LIMIT: felt252 = 'Wallet limit reached';
@@ -228,7 +225,7 @@ pub mod QuantumNFT {
 
     /// owner: collection owner (your main wallet). The deployer account can be separate.
     /// unrevealed_uri: single JSON shown by ALL NFTs before reveal (ipfs://.../hidden.json).
-    /// mint_price: in base units (STRK 18 decimals: 44 STRK = 44000000000000000000).
+    /// mint_price: in base units (STRK 18 decimals: 44 STRK = 44000000000000000000). Never 0.
     /// max_per_wallet: 0 = unlimited.
     #[constructor]
     fn constructor(
@@ -245,6 +242,7 @@ pub mod QuantumNFT {
         assert(owner.is_non_zero(), Errors::ZERO_ADDRESS);
         assert(payment_token.is_non_zero(), Errors::ZERO_ADDRESS);
         assert(max_supply > 0, Errors::INVALID_SUPPLY);
+        assert(mint_price > 0, Errors::ZERO_PRICE);
         assert(unrevealed_uri.len() > 0, Errors::EMPTY_URI);
 
         self.erc721.initializer(name, symbol, "");
@@ -296,12 +294,11 @@ pub mod QuantumNFT {
 
             // 3) Payment: routed directly to treasury. Contract holds zero funds.
             // If transfer fails, the entire transaction (including mint) reverts.
+            // The price is always > 0, so every mint pays.
             let amount_paid = self.mint_price.read() * quantity.into();
-            if amount_paid > 0 {
-                let token = IERC20Dispatcher { contract_address: self.payment_token.read() };
-                let ok = token.transfer_from(caller, self.treasury.read(), amount_paid);
-                assert(ok, Errors::PAYMENT_FAILED);
-            }
+            let token = IERC20Dispatcher { contract_address: self.payment_token.read() };
+            let ok = token.transfer_from(caller, self.treasury.read(), amount_paid);
+            assert(ok, Errors::PAYMENT_FAILED);
 
             self.emit(Minted { to: caller, first_token_id, quantity, amount_paid });
         }
@@ -361,36 +358,8 @@ pub mod QuantumNFT {
 
         // ---------------- Owner only ----------------
 
-        /// Free mint (team reserve, rewards, collaborations). Works even while sale is paused,
-        /// bypasses per-wallet limit, but never exceeds max supply.
-        fn owner_mint(ref self: ContractState, to: ContractAddress, quantity: u32) {
-            self.ownable.assert_only_owner();
-            assert(quantity > 0, Errors::ZERO_QUANTITY);
-            assert(quantity <= MAX_OWNER_BATCH, Errors::TX_LIMIT);
-            let first_token_id = self._mint_batch(to, quantity);
-            self.emit(Minted { to, first_token_id, quantity, amount_paid: 0 });
-        }
-
-        /// Sends 1 NFT to each address in the list (max 100 addresses per tx).
-        fn airdrop(ref self: ContractState, recipients: Span<ContractAddress>) {
-            self.ownable.assert_only_owner();
-            let count = recipients.len();
-            assert(count > 0, Errors::ZERO_QUANTITY);
-            assert(count <= MAX_OWNER_BATCH, Errors::TX_LIMIT);
-
-            let minted = self.total_minted.read();
-            let new_total = minted + count.into();
-            assert(new_total <= self.max_supply.read(), Errors::SOLD_OUT);
-            self.total_minted.write(new_total);
-
-            let mut token_id = minted + 1;
-            let mut recipients = recipients;
-            while recipients.len() != 0 {
-                let to = *recipients.pop_front().unwrap();
-                self.erc721.mint(to, token_id);
-                token_id += 1;
-            }
-        }
+        // Note: there is no function that lets the owner create NFTs for free.
+        // The paid `mint` above is the only way a new token can come into existence.
 
         fn set_sale_active(ref self: ContractState, active: bool) {
             self.ownable.assert_only_owner();
@@ -400,6 +369,8 @@ pub mod QuantumNFT {
 
         fn set_mint_price(ref self: ContractState, new_price: u256) {
             self.ownable.assert_only_owner();
+            // The price can never be 0: free mints (owner included) are impossible.
+            assert(new_price > 0, Errors::ZERO_PRICE);
             let old_price = self.mint_price.read();
             self.mint_price.write(new_price);
             self.emit(MintPriceChanged { old_price, new_price });

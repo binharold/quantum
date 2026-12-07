@@ -14,7 +14,6 @@
     is_metadata_frozen: "0x2076ff987b3e56069709d89a9d020d4325b25078c68894e45e19e374dc3bb4e",
     royalty_info: "0x345dd6e5cb47eaa078f32efd06c3f2987cf8f2a8bbe65ca28ecb93f30c247ae",
   };
-  const MAX_OWNER_BATCH = 100; // matches MAX_OWNER_BATCH in the contract
   const MAX_ROYALTY_BPS = 1000n; // UI cap: 10% (contract allows up to 100%)
   const MASK128 = (1n << 128n) - 1n;
   const U32_MAX = 4294967295;
@@ -257,25 +256,12 @@
     saleOff: () => ({ calls: [inv("set_sale_active", ["0x0"])] }),
     price: () => {
       const v = parseUnits($("inPrice").value, decimals);
-      return { calls: [inv("set_mint_price", u256Calldata(v))], confirm: `New price: ${formatUnits(v, decimals)} ${symbol}${v === 0n ? " (FREE mint!)" : ""}. Confirm?` };
+      if (v === 0n) fail("Price cannot be 0: the contract does not allow free mints.");
+      return { calls: [inv("set_mint_price", u256Calldata(v))], confirm: `New price: ${formatUnits(v, decimals)} ${symbol}. Confirm?` };
     },
     limit: () => {
       const n = parseInt32($("inLimit").value, 0, U32_MAX, "Wallet limit");
       return { calls: [inv("set_max_per_wallet", [toHex(n)])] };
-    },
-    ownerMint: () => {
-      const to = parseAddress($("inMintTo").value, "Recipient address");
-      const n = parseInt32($("inMintQty").value, 1, MAX_OWNER_BATCH, "Quantity");
-      return { calls: [inv("owner_mint", [to, toHex(n)])], confirm: `Mint ${n} free NFTs -> ${short(to)}. Confirm?` };
-    },
-    airdrop: () => {
-      const lines = $("inAirdrop").value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
-      if (!lines.length) fail("Airdrop list is empty.");
-      if (lines.length > MAX_OWNER_BATCH) fail(`Maximum ${MAX_OWNER_BATCH} addresses per batch (currently ${lines.length}). Split the list.`);
-      const addrs = lines.map((l, k) => parseAddress(l, `Line ${k + 1}`));
-      const uniq = new Set(addrs.map((a) => BigInt(a).toString()));
-      if (uniq.size !== addrs.length) fail("Duplicate address found in list. Use 'Free mint' to send multiple tokens to the same recipient.");
-      return { calls: [inv("airdrop", [toHex(addrs.length), ...addrs])], confirm: `Send 1 NFT to ${addrs.length} addresses. Confirm?` };
     },
     reveal: () => {
       const uri = parseUri($("inBase").value, { mustEndWithSlash: true });

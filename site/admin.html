@@ -54,24 +54,14 @@
 
     <section class="panel">
       <h2>2. Price &amp; Limit</h2>
-      <label>New price (STRK) <input id="inPrice" inputmode="decimal" placeholder="44"></label>
+      <label>New price (STRK, cannot be 0) <input id="inPrice" inputmode="decimal" placeholder="44"></label>
       <button class="btn" data-act="price" type="button">Update price</button>
       <label>Per-wallet limit (0 = unlimited) <input id="inLimit" inputmode="numeric" placeholder="5"></label>
       <button class="btn" data-act="limit" type="button">Update limit</button>
     </section>
 
     <section class="panel">
-      <h2>3. Free Mint &amp; Airdrop</h2>
-      <label>Recipient address <input id="inMintTo" placeholder="0x..."></label>
-      <label>Quantity (max 100) <input id="inMintQty" inputmode="numeric" placeholder="10"></label>
-      <button class="btn" data-act="ownerMint" type="button">Free mint</button>
-      <label>Airdrop list (1 address per line, max 100; 1 NFT per address)
-        <textarea id="inAirdrop" rows="6" placeholder="0x...&#10;0x..."></textarea></label>
-      <button class="btn" data-act="airdrop" type="button">Send airdrop</button>
-    </section>
-
-    <section class="panel">
-      <h2>4. Reveal &amp; Metadata</h2>
+      <h2>3. Reveal &amp; Metadata</h2>
       <label>Metadata folder URI (must end with /) <input id="inBase" placeholder="ipfs://bafy.../"></label>
       <button class="btn" data-act="reveal" type="button">Reveal collection</button>
       <label>Hidden JSON URI (pre-reveal) <input id="inHidden" placeholder="ipfs://bafy..."></label>
@@ -80,7 +70,7 @@
     </section>
 
     <section class="panel">
-      <h2>5. Advanced</h2>
+      <h2>4. Advanced</h2>
       <label>Treasury address (receives payments) <input id="inTreasury" placeholder="0x..."></label>
       <button class="btn" data-act="treasury" type="button">Change treasury</button>
       <label>Reduce max supply (decrease only) <input id="inSupply" inputmode="numeric" placeholder="400"></label>

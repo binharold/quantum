@@ -1,7 +1,9 @@
 # SUPERPOSED — Step-by-Step Deployment Guide
 
 Everything needed to launch the **SUPERPOSED (`QBIT`)** Starknet NFT collection is included in this repository:
-Cairo smart contract, live mint frontend (`https://binharold.github.io/quantum/`), owner admin panel, and artwork/metadata tools.
+Cairo smart contract, live mint frontend with on-chain gallery (`https://binharold.github.io/quantum/`), owner admin panel, and artwork/metadata tools.
+
+**Sale model:** everyone, the owner included, mints from the site by paying STRK. There is no whitelist, launchpad, team reserve, free mint or airdrop. The contract enforces this: it has no free-mint function and the price can never be 0.
 
 > **Important note:** The Cairo contract has not yet been compiled inside the sandbox environment because `scarb` / `snforge` were not installed there. The implementation strictly follows OpenZeppelin Contracts for Cairo v4.0.1 patterns. **As your first step**, run `scarb build` and `snforge test` locally in `contract/`, then test the complete flow on Starknet Sepolia before deploying to mainnet.
 
@@ -19,19 +21,19 @@ quantum/
 │   ├── .tool-versions     <- pins Scarb 2.18.0 and Starknet Foundry 0.64.0
 │   ├── src/quantum_nft.cairo   <- main ERC-721 + ERC-2981 contract
 │   ├── src/mocks.cairo         <- mock STRK ERC-20 used only in snforge tests
-│   └── tests/test_quantum_nft.cairo
+│   └── tests/test_quantum_nft.cairo  <- 36 snforge tests
 ├── metadata/
 │   ├── collection.json    <- name, description, traits, rarity weights, prompt template
 │   ├── generate.py        <- plan / provenance / hidden / metadata CLI
 │   └── out/               <- plan.csv, prompts.txt (512 prompts), rarity.md
 ├── site/
-│   ├── index.html, style.css, app.js   <- mint site (served at https://binharold.github.io/quantum/)
+│   ├── index.html, style.css, app.js   <- mint site + live gallery (served at https://binharold.github.io/quantum/)
 │   ├── admin.html, admin.css, admin.js <- owner admin panel
 │   ├── config.js          <- edit ONLY this file to wire your deployed contract
 │   ├── assets/            <- self-hosted fonts, specimen renders, SVG icon
 │   ├── _headers           <- Netlify security headers
 │   └── vercel.json        <- Vercel security headers
-├── previews/              <- UI screenshots (desktop, mint success, mobile, admin)
+├── previews/              <- UI screenshots (desktop, mint success, mobile, admin, gallery)
 └── dev-tests/             <- optional automated Playwright + starknet.js E2E tests
 ```
 
@@ -47,7 +49,7 @@ quantum/
 | 6 | Deploy & end-to-end test on **Sepolia** | `sncast` + site + admin panel |
 | 7 | Deploy to Mainnet & verify on Voyager | `sncast` |
 | 8 | Point `site/config.js` to mainnet contract & push | GitHub Pages / Netlify / Vercel |
-| 9 | Mint team reserve, airdrop, open public sale | `admin.html` |
+| 9 | Open the public sale | `admin.html` |
 | 10 | Fair block-hash reveal & permanent metadata freeze | `generate.py metadata` + `admin.html` |
 
 ---
@@ -75,7 +77,7 @@ scarb build
 snforge test
 ```
 
-The first build downloads OpenZeppelin dependencies and can take a few minutes. Verify all tests pass before proceeding.
+The first build downloads OpenZeppelin dependencies and can take a few minutes. Expect `36 passed`; do not continue until every test passes.
 
 ## 2. Deployer Account (Separate from Owner Wallet)
 
@@ -150,7 +152,7 @@ sncast --account deployer deploy --network sepolia --contract-name QuantumNFT --
 | 3 | `"QBIT"` | Token symbol |
 | 4 | `"ipfs://HIDDEN_JSON_CID"` | Pre-reveal JSON URI from Step 5 |
 | 5 | `512_u256` | Max supply. **Can only be reduced later, never increased.** |
-| 6 | `44000000000000000000_u256` | Mint price: `44 STRK` (18 decimals). Editable via admin panel. |
+| 6 | `44000000000000000000_u256` | Mint price: `44 STRK` (18 decimals). Editable via admin panel, but **never 0**. |
 | 7 | `0x04718f…938d` | Official STRK ERC-20 address (identical on Mainnet & Sepolia). |
 | 8 | `5_u32` | Per-wallet cap (`0` = unlimited). Editable via admin panel. |
 
@@ -162,9 +164,12 @@ python3 -m http.server 8080
 ```
 
 Open `http://localhost:8080` and `http://localhost:8080/admin.html` with your wallet switched to **Sepolia** and verify:
+- Try to mint while the sale is closed: it must fail, for the owner wallet too.
 - Open sale in admin panel -> mint 1 and 3 NFTs -> confirm STRK arrives at treasury.
 - Hit the per-wallet limit (`5`).
-- Test `owner_mint`, `airdrop`, price update, and a mock folder `reveal`. Do **not** freeze on Sepolia if you want to reuse the test contract.
+- Update the price, then try to set it to `0`: both the panel and the contract must refuse.
+- Check the **gallery**: your mints appear, the **Mine** tab shows only your tokens, clicking a card opens the detail window.
+- Run a mock folder `reveal` and watch the gallery switch to the revealed art. Do **not** freeze on Sepolia if you want to reuse the test contract.
 
 ## 7. Mainnet Deployment & Voyager Verification
 
@@ -189,6 +194,8 @@ Edit `site/config.js`:
 - `contractAddress`: deployed mainnet address
 - `mintStartsAt`: optional UTC launch timestamp
 - `links`: X / Discord / marketplace URLs
+- `ipfsGateways` (gallery): IPFS gateways tried in order for metadata and art. If Pinata / Filebase gives you a dedicated gateway, put it **first**; the gallery loads much faster.
+- `tokenUrlTemplate` (gallery, optional): adds a "View on marketplace" button to the token detail window, e.g. `https://marketplace.example/asset/{contract}/{id}`. Leave empty to hide it.
 - Optional: prepend an Alchemy / Infura / Chainstack Starknet RPC URL to `rpcUrls.mainnet` for higher reliability.
 
 Push to `main` (GitHub Pages automatically deploys `site/` to `https://binharold.github.io/quantum/`) or deploy `site/` via **Netlify Drop** (`_headers`) or **Vercel** (`vercel.json`).
@@ -196,15 +203,17 @@ Push to `main` (GitHub Pages automatically deploys `site/` to `https://binharold
 ## 9. Mint Day Operations
 
 Open `https://binharold.github.io/quantum/admin.html` with your owner wallet:
-1. **Team / giveaway reserve:** mint up to 100 per call via **Free mint** (`owner_mint`).
-2. **Allowlist / early supporters:** send 1 NFT per address via **Airdrop** (up to 100 addresses per tx).
-3. **Open public sale.**
-4. At the end of the **72h Observation Window**, either lower price or permanently close unminted supply via **Reduce supply** (`reduce_max_supply`).
+1. **Open public sale.** From now on anyone can mint from the site by paying STRK.
+2. At the end of the **72h Observation Window**, either lower the price (never to 0) or permanently close unminted supply via **Reduce supply** (`reduce_max_supply`).
+
+> There is no team reserve or giveaway path. If you want tokens yourself, mint them on the site like everyone else; to gift one, transfer it from your wallet afterwards.
+
+**How the gallery works:** no server or database. The site reads each minted token's owner and URI straight from Starknet and loads metadata/art from IPFS. Before the mint opens it shows a short notice; before reveal every card shows the hidden artwork; after `reveal` the real art and traits appear on their own.
 
 ## 10. Provably Fair Reveal
 
 1. Announce a future Starknet block number `N` (1–2 hours ahead) as the shuffle seed.
-2. Close sale and reduce supply if desired.
+2. Close sale and, if anything is left unsold, reduce supply to the minted count.
 3. Upload the `metadata/images/` **folder** to IPFS -> `IMAGES_CID`.
 4. Once block `N` is mined on Voyager, copy its block hash and run:
    ```bash
@@ -223,4 +232,5 @@ Open `https://binharold.github.io/quantum/admin.html` with your owner wallet:
 - **`renounce_ownership` is intentionally omitted from `admin.html`** so you never accidentally brick admin controls.
 - **Two-step ownership transfer** (`transfer_ownership` -> `accept_ownership`) prevents accidental transfer to a typo address.
 - **Never point `treasury` to an exchange deposit address.** Both the contract and admin UI reject the NFT contract and STRK contract as treasury.
+- **No free-mint path:** every mint pays price × quantity in STRK, the owner included; the price can never be 0; nobody can mint while the sale is closed.
 - **Contract invariants:** supply can only decrease; STRK routes directly to treasury on every mint; frontend requests exact-amount `approve` only; contract is non-upgradeable; `mint` (not `safe_mint`) eliminates reentrancy callbacks; metadata can be permanently frozen post-reveal.
