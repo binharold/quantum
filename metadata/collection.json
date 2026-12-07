@@ -1,0 +1,99 @@
+{
+  "name": "Superposed",
+  "symbol": "QBIT",
+  "description": "512 quantum entities living on Starknet, the chain built on post-quantum STARK proofs. Every Superposed exists in all states at once until it is observed. Hold one, become an Observer.",
+  "external_url": "",
+  "supply": 512,
+  "seed": 20261206,
+
+  "hidden": {
+    "name": "Superposed (unobserved)",
+    "description": "This entity is still in superposition. Its state will collapse when the collection is observed."
+  },
+
+  "style": "ultra-detailed 3D render, cinematic sci-fi lighting, iridescent holographic materials, dark background with volumetric light, centered symmetrical bust portrait, square 1:1, consistent framing, octane render style, high contrast neon accents",
+  "negative_prompt": "text, watermark, logo, signature, letters, blurry, low quality, extra limbs, deformed, cropped head, multiple characters, frame, border",
+
+  "prompt_template": "{style}. A quantum entity made of {form}, with {eyes}, wearing {headpiece}, with an aura of {aura} energy, {artifact}. Background: {background}. Quantum state visual cue: {state_cue}.",
+
+  "traits": [
+    {
+      "type": "Quantum State",
+      "values": [
+        {"name": "|0⟩ Ground",       "weight": 30, "cue": "calm, stable, single solid glow"},
+        {"name": "|1⟩ Excited",      "weight": 25, "cue": "bright, energetic, sparks rising"},
+        {"name": "|+⟩ Superposition","weight": 18, "cue": "body split into two translucent overlapping copies"},
+        {"name": "|−⟩ Phase Flip",   "weight": 12, "cue": "inverted colors on one half of the body"},
+        {"name": "|ψ⟩ Entangled",  "weight": 9,  "cue": "glowing threads connecting to a faint twin in the distance"},
+        {"name": "Bell State",       "weight": 5,  "cue": "two perfectly mirrored halves joined by light"},
+        {"name": "Q-Day",            "weight": 1,  "cue": "shattering glitch fragments, reality tearing around it, golden light"}
+      ]
+    },
+    {
+      "type": "Form",
+      "values": [
+        {"name": "Crystal Lattice", "weight": 22, "prompt": "crystal lattice"},
+        {"name": "Plasma Shell",    "weight": 20, "prompt": "glowing plasma shell"},
+        {"name": "Wireframe",       "weight": 18, "prompt": "neon wireframe"},
+        {"name": "Liquid Chrome",   "weight": 16, "prompt": "liquid chrome"},
+        {"name": "Particle Cloud",  "weight": 14, "prompt": "particle cloud"},
+        {"name": "Obsidian Glass",  "weight": 10, "prompt": "obsidian glass"}
+      ]
+    },
+    {
+      "type": "Aura",
+      "values": [
+        {"name": "Cyan",        "weight": 22, "prompt": "cyan"},
+        {"name": "Magenta",     "weight": 20, "prompt": "magenta"},
+        {"name": "Violet",      "weight": 18, "prompt": "violet"},
+        {"name": "Emerald",     "weight": 15, "prompt": "emerald green"},
+        {"name": "Infrared",    "weight": 12, "prompt": "deep infrared red"},
+        {"name": "Ultraviolet", "weight": 8,  "prompt": "ultraviolet with black-light glow"},
+        {"name": "Gold",        "weight": 5,  "prompt": "molten gold"}
+      ]
+    },
+    {
+      "type": "Eyes",
+      "values": [
+        {"name": "Photon",      "weight": 30, "prompt": "bright photon eyes"},
+        {"name": "Void",        "weight": 25, "prompt": "pitch-black void eyes with a tiny star inside"},
+        {"name": "Qubit Glow",  "weight": 22, "prompt": "eyes shaped like glowing Bloch spheres"},
+        {"name": "Spiral",      "weight": 15, "prompt": "hypnotic spiral wavefunction eyes"},
+        {"name": "Closed",      "weight": 8,  "prompt": "closed meditative eyes"}
+      ]
+    },
+    {
+      "type": "Headpiece",
+      "values": [
+        {"name": "None",              "weight": 30, "prompt": "no headwear"},
+        {"name": "Halo Ring",         "weight": 20, "prompt": "a thin floating halo ring"},
+        {"name": "Photon Visor",      "weight": 18, "prompt": "a sleek photon visor"},
+        {"name": "Orbital Rings",     "weight": 15, "prompt": "electron-like orbital rings circling the head"},
+        {"name": "Bloch Crown",       "weight": 12, "prompt": "a crown made of a transparent Bloch sphere"},
+        {"name": "Interference Helm", "weight": 5,  "prompt": "a helmet patterned with double-slit interference fringes"}
+      ]
+    },
+    {
+      "type": "Artifact",
+      "values": [
+        {"name": "None",          "weight": 35, "prompt": "hands not visible"},
+        {"name": "Qubit Chip",    "weight": 20, "prompt": "holding a glowing superconducting qubit chip"},
+        {"name": "Entangled Dice","weight": 15, "prompt": "two floating dice connected by a light thread"},
+        {"name": "Tesseract",     "weight": 12, "prompt": "a rotating tesseract floating beside it"},
+        {"name": "Hourglass",     "weight": 10, "prompt": "an hourglass with sand flowing upward"},
+        {"name": "Sealed Box",    "weight": 8,  "prompt": "a small sealed box with a faint glow leaking out"}
+      ]
+    },
+    {
+      "type": "Background",
+      "values": [
+        {"name": "Quantum Foam",      "weight": 22, "prompt": "bubbling quantum foam"},
+        {"name": "Probability Grid",  "weight": 20, "prompt": "an infinite glowing probability grid"},
+        {"name": "Cryo Chamber",      "weight": 18, "prompt": "the frosted gold chandelier of a quantum computer cryostat"},
+        {"name": "Wave Interference", "weight": 18, "prompt": "rippling wave interference patterns"},
+        {"name": "Cleanroom",         "weight": 14, "prompt": "a futuristic white cleanroom lab"},
+        {"name": "Event Horizon",     "weight": 8,  "prompt": "the glowing rim of a black hole event horizon"}
+      ]
+    }
+  ]
+}

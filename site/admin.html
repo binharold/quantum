@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Yönetim Paneli — SUPERPOSED</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-ket">|ψ⟩</span><span class="brand-name">YÖNETİM</span></a>
+    <nav class="topnav">
+      <button class="btn btn-ghost" id="connectBtn" type="button">Cüzdan bağla</button>
+    </nav>
+  </header>
+
+  <main class="admin">
+    <p class="note">Bu sayfa sadece arayüzdür: her işlemi kontrat kendisi kontrol eder ve
+      <b>sadece sahibin cüzdanı</b> çalıştırabilir. Başkası açsa bile hiçbir şey yapamaz.</p>
+
+    <section class="panel" id="overview">
+      <h2>Durum</h2>
+      <dl class="kv">
+        <dt>Ağ</dt><dd id="vNetwork">—</dd>
+        <dt>Kontrat</dt><dd id="vContract" class="mono">—</dd>
+        <dt>Sahip (owner)</dt><dd id="vOwner" class="mono">—</dd>
+        <dt>Bağlı cüzdan</dt><dd id="vAccount" class="mono">—</dd>
+        <dt>Basılan / Arz</dt><dd id="vSupply">—</dd>
+        <dt>Fiyat</dt><dd id="vPrice">—</dd>
+        <dt>Cüzdan limiti</dt><dd id="vLimit">—</dd>
+        <dt>Satış</dt><dd id="vSale">—</dd>
+        <dt>Hazine (ödemeler)</dt><dd id="vTreasury" class="mono">—</dd>
+        <dt>Açılış (reveal)</dt><dd id="vRevealed">—</dd>
+        <dt>Metadata kilidi</dt><dd id="vFrozen">—</dd>
+        <dt>Royalty</dt><dd id="vRoyalty">—</dd>
+      </dl>
+      <div class="actions" id="walletList"></div>
+      <p class="warn" id="ownerWarn" hidden>Bağlı cüzdan kontratın sahibi değil. İşlemler reddedilecek.</p>
+    </section>
+
+    <section class="panel">
+      <h2>1. Satış</h2>
+      <div class="actions">
+        <button class="btn" data-act="saleOn" type="button">Satışı AÇ</button>
+        <button class="btn" data-act="saleOff" type="button">Satışı KAPAT</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2. Fiyat ve limit</h2>
+      <label>Yeni fiyat (STRK) <input id="inPrice" inputmode="decimal" placeholder="44"></label>
+      <button class="btn" data-act="price" type="button">Fiyatı güncelle</button>
+      <label>Cüzdan başı limit (0 = sınırsız) <input id="inLimit" inputmode="numeric" placeholder="5"></label>
+      <button class="btn" data-act="limit" type="button">Limiti güncelle</button>
+    </section>
+
+    <section class="panel">
+      <h2>3. Ücretsiz mint ve dağıtım</h2>
+      <label>Alıcı adres <input id="inMintTo" placeholder="0x..."></label>
+      <label>Adet (en fazla 100) <input id="inMintQty" inputmode="numeric" placeholder="10"></label>
+      <button class="btn" data-act="ownerMint" type="button">Ücretsiz mint et</button>
+      <label>Airdrop listesi (her satıra 1 adres, en fazla 100; her adrese 1 NFT)
+        <textarea id="inAirdrop" rows="6" placeholder="0x...&#10;0x..."></textarea></label>
+      <button class="btn" data-act="airdrop" type="button">Airdrop gönder</button>
+    </section>
+
+    <section class="panel">
+      <h2>4. Açılış (reveal) ve metadata</h2>
+      <label>Metadata klasör linki (sonu / ile bitmeli) <input id="inBase" placeholder="ipfs://bafy.../"></label>
+      <button class="btn" data-act="reveal" type="button">Açılışı yap (reveal)</button>
+      <label>Gizli JSON linki (açılış öncesi) <input id="inHidden" placeholder="ipfs://bafy..."></label>
+      <button class="btn" data-act="hidden" type="button">Gizli linki güncelle</button>
+      <button class="btn danger" data-act="freeze" type="button">Metadata'yı KALICI kilitle</button>
+    </section>
+
+    <section class="panel">
+      <h2>5. Diğer</h2>
+      <label>Ödemelerin gideceği adres (hazine) <input id="inTreasury" placeholder="0x..."></label>
+      <button class="btn" data-act="treasury" type="button">Hazineyi değiştir</button>
+      <label>Arzı düşür (sadece azaltılabilir) <input id="inSupply" inputmode="numeric" placeholder="400"></label>
+      <button class="btn" data-act="supply" type="button">Arzı düşür</button>
+      <label>Royalty alıcı adresi <input id="inRoyaltyTo" placeholder="0x..."></label>
+      <label>Royalty % (0–10) <input id="inRoyalty" inputmode="decimal" placeholder="5"></label>
+      <button class="btn" data-act="royalty" type="button">Royalty'yi güncelle</button>
+    </section>
+
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

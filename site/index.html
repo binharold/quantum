@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src https:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>SUPERPOSED — Quantum NFTs on Starknet</title>
+  <meta name="description" content="512 quantum entities on Starknet. Every Superposed exists in all states at once — until you observe it.">
+  <meta property="og:title" content="SUPERPOSED — Quantum NFTs on Starknet">
+  <meta property="og:description" content="512 quantum entities. Mint one, become an Observer.">
+  <meta name="theme-color" content="#05060f">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="field" aria-hidden="true"></canvas>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Superposed">
+      <span class="brand-ket">|ψ⟩</span><span class="brand-name">SUPERPOSED</span>
+    </a>
+    <nav class="topnav">
+      <a href="#how" data-i18n="nav_how">How</a>
+      <a href="#lore" data-i18n="nav_lore">Lore</a>
+      <a href="#states" data-i18n="nav_states">States</a>
+      <a href="#faq" data-i18n="nav_faq">FAQ</a>
+      <button class="lang" id="langBtn" type="button" aria-label="Language">TR</button>
+      <button class="btn btn-ghost" id="walletBtn" type="button" data-i18n="connect">Connect wallet</button>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span><span data-i18n="eyebrow">Built on Starknet · born for the post-quantum era</span></p>
+        <h1 class="glitch" data-text="SUPERPOSED">SUPERPOSED</h1>
+        <p class="tagline" data-i18n="tagline">Until you observe it, it is everything at once.</p>
+        <p class="sub" data-i18n="sub">512 quantum entities living on the chain secured by STARK proofs. Mint one, collapse its wave function, become an Observer.</p>
+        <ul class="stats">
+          <li><span class="stat-num" id="statSupply">512</span><span class="stat-label" data-i18n="stat_supply">entities</span></li>
+          <li><span class="stat-num" id="statPrice">44</span><span class="stat-label" id="statPriceLabel">STRK</span></li>
+          <li><span class="stat-num" id="statLimit">5</span><span class="stat-label" data-i18n="stat_limit">per wallet</span></li>
+        </ul>
+      </div>
+
+      <div class="mint-card" id="mint">
+        <div class="orb" id="orb" aria-hidden="true">
+          <div class="orb-core"></div>
+          <div class="orb-ring r1"></div>
+          <div class="orb-ring r2"></div>
+          <div class="orb-ring r3"></div>
+          <div class="orb-label" id="orbLabel">|0⟩ + |1⟩</div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-top">
+            <span data-i18n="observed">Observed</span>
+            <span><b id="mintedCount">0</b> / <span id="maxSupply">512</span></span>
+          </div>
+          <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <p class="countdown" id="countdown" hidden></p>
+        </div>
+
+        <div class="row">
+          <span class="muted" data-i18n="price">Price</span>
+          <span class="mono" id="priceText">44 STRK</span>
+        </div>
+
+        <div class="stepper" aria-label="Quantity">
+          <button type="button" id="qtyMinus" aria-label="-">−</button>
+          <output id="qty" aria-live="polite">1</output>
+          <button type="button" id="qtyPlus" aria-label="+">+</button>
+        </div>
+
+        <div class="row total">
+          <span data-i18n="total">Total</span>
+          <span class="mono" id="totalText">44 STRK</span>
+        </div>
+
+        <button class="btn btn-mint" id="mintBtn" type="button" disabled>
+          <span id="mintBtnText">Coming soon</span>
+        </button>
+
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+        <p class="fineprint" data-i18n="fineprint">One transaction: approves the exact amount and mints. No unlimited approvals.</p>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <h2 data-i18n="how_title">How to observe</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-ket">|1⟩</span>
+          <h3 data-i18n="how1_t">Connect</h3>
+          <p data-i18n="how1_d">Open the site with Ready (formerly Argent) or Braavos and connect.</p>
+        </li>
+        <li>
+          <span class="step-ket">|2⟩</span>
+          <h3 data-i18n="how2_t">Choose</h3>
+          <p data-i18n="how2_d">Pick how many entities you want to observe.</p>
+        </li>
+        <li>
+          <span class="step-ket">|3⟩</span>
+          <h3 data-i18n="how3_t">Collapse</h3>
+          <p data-i18n="how3_d">Confirm once in your wallet. Your entity appears in seconds.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section lore" id="lore">
+      <h2 data-i18n="lore_title">The lore</h2>
+      <p data-i18n="lore_1">In the year Q-Day arrived, every chain secured by elliptic curves woke up vulnerable. One network did not flinch: its proofs were made of hashes, and hashes do not fear qubits.</p>
+      <p data-i18n="lore_2">From the noise of that event, 512 entities emerged. Each one exists in every possible state at once. The moment someone observes it, its wave function collapses and its true form is revealed — forever.</p>
+      <p class="lore-cta" data-i18n="lore_3">Holders are called Observers. Every observation is permanent.</p>
+    </section>
+
+    <section class="section" id="states">
+      <h2 data-i18n="states_title">Quantum states</h2>
+      <p class="muted" data-i18n="states_sub">All entities stay hidden in superposition until the collection is fully observed. Then the reveal happens for everyone at once, shuffled fairly with a pre-announced block hash.</p>
+      <div class="states">
+        <div class="state"><span class="ket">|0⟩</span><span>Ground</span><b>30%</b></div>
+        <div class="state"><span class="ket">|1⟩</span><span>Excited</span><b>25%</b></div>
+        <div class="state"><span class="ket">|+⟩</span><span>Superposition</span><b>18%</b></div>
+        <div class="state"><span class="ket">|−⟩</span><span>Phase Flip</span><b>12%</b></div>
+        <div class="state rare"><span class="ket">|ψ⟩</span><span>Entangled</span><b>9%</b></div>
+        <div class="state epic"><span class="ket">Φ⁺</span><span>Bell State</span><b>5%</b></div>
+        <div class="state legendary"><span class="ket">Q</span><span>Q-Day</span><b>1%</b></div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <h2 data-i18n="faq_title">FAQ</h2>
+      <details>
+        <summary data-i18n="faq1_q">Which wallet do I need?</summary>
+        <p data-i18n="faq1_a">Any Starknet wallet: Ready (formerly Argent X) or Braavos. On mobile, open this site inside the wallet app's browser.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq2_q">What do I pay?</summary>
+        <p data-i18n="faq2_a">The mint price in STRK plus a tiny Starknet network fee. The site only asks your wallet to approve the exact amount for the NFTs you mint.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq3_q">When is the reveal?</summary>
+        <p data-i18n="faq3_a">When the collection is fully observed (sold out). The shuffle seed is a Starknet block hash announced in advance, so nobody — including the team — can pick the rare ones.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq4_q">Is the contract safe?</summary>
+        <p data-i18n="faq4_a">It is built on audited OpenZeppelin Cairo components, it is not upgradeable, payments go straight to the treasury, the supply can never increase and the metadata can be frozen forever.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="contract-line">
+      <span data-i18n="contract">Contract</span>
+      <a id="contractLink" class="mono" href="#" target="_blank" rel="noopener noreferrer">—</a>
+    </div>
+    <div class="footer-links">
+      <a id="marketLink" href="#" target="_blank" rel="noopener noreferrer" hidden data-i18n="market">Marketplace</a>
+      <a id="twitterLink" href="#" target="_blank" rel="noopener noreferrer" hidden>X / Twitter</a>
+      <a id="discordLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Discord</a>
+    </div>
+    <p class="muted small" data-i18n="disclaimer">Digital collectible. Not financial advice. Always verify the contract address.</p>
+  </footer>
+
+  <dialog id="walletDialog" class="dialog">
+    <form method="dialog" class="dialog-inner">
+      <h3 data-i18n="choose_wallet">Choose a wallet</h3>
+      <div id="walletList" class="wallet-list"></div>
+      <div id="noWallet" class="no-wallet" hidden>
+        <p data-i18n="no_wallet">No Starknet wallet found in this browser.</p>
+        <a class="btn btn-ghost" href="https://chrome.google.com/webstore/detail/argent-x-starknet-wallet/dlcobpjiigpikoobohmabehhmhfoodbb" target="_blank" rel="noopener noreferrer">Ready X (Argent)</a>
+        <a class="btn btn-ghost" href="https://chrome.google.com/webstore/detail/braavos-wallet/jnlgamecbpmbajjfhmmmlhejkemejdma" target="_blank" rel="noopener noreferrer">Braavos</a>
+        <a class="btn btn-ghost" id="braavosMobile" href="#" target="_blank" rel="noopener noreferrer" data-i18n="open_in_braavos">Open in Braavos app</a>
+      </div>
+      <button class="btn btn-ghost close" value="close" data-i18n="close">Close</button>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

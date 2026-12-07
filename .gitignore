@@ -1,0 +1,18 @@
+# Derleme çıktıları
+contract/target/
+contract/.snfoundry_cache/
+node_modules/
+__pycache__/
+dev-tests/shots/
+
+# AÇILIŞTAN ÖNCE herkese açık bir depoya KOYMA (nadir görseller önceden görünür):
+metadata/images/
+metadata/out/metadata/
+metadata/out/reveal_map.csv
+metadata/out/hidden.json
+
+# Gizli anahtar / hesap dosyaları asla depoya girmemeli
+*.pem
+*.key
+.env
+starknet_accounts*.json
